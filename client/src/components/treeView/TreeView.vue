@@ -143,7 +143,7 @@ function saveSidebarWidth(): void {
   const current = workspace.value;
   if (current === null) return;
   report(props.treeView.controller.updateWorkspace({
-    ...structuredClone(current),
+    isSelected: current.isSelected,
     ui: { layout: { sidebarWidth: sidebarWidth.value } },
   }));
 }
@@ -179,12 +179,13 @@ onUnmounted(() => {
       orientation="vertical"
       :has-item-borders="false"
       :separator-labels="['Resize sidebar']"
+      :separator-visible="[!isSidebarCollapsed]"
       @resize="resizeSidebar"
       @resize-end="finishSidebarResize"
       @separator-double-click="resetSidebarWidth"
     >
       <aside
-        v-if="!isSidebarCollapsed"
+        v-show="!isSidebarCollapsed"
         class="tree-view__sidebar"
         :class="{ 'is-tree-only': !isTabContentVisible }"
         :style="{ width: isTabContentVisible ? `${sidebarWidth}px` : '100%' }"

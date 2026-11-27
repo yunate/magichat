@@ -53,10 +53,20 @@ Write-Output "Mode: mh{build.mode}"</code></pre>
             <li><strong>Selected Workspace Environment group</strong><span>Highest</span></li>
             <li><strong>Current Parameter Group</strong></li>
             <li><strong>Nearest parent Folder</strong></li>
-            <li><strong>Outer parent Folders</strong><span>Lowest</span></li>
+            <li><strong>Outer parent Folders</strong></li>
+            <li><strong>Built-in path macros</strong><span>Lowest</span></li>
           </ol>
           <p>Only enabled parameters participate. References must exist and cannot form cycles.</p>
         </div>
+      </div>
+      <div class="command-help__notice">
+        <strong>Built-in path macros</strong>
+        <p><code>mh{__current__}</code> is the original <code>.mh</code> file of the Command being run. <code>mh{__current_folder__}</code> is its containing directory. <code>mh{__root__}</code> is its Workspace directory, not the Command storage Root.</p>
+        <pre><code>Write-Output "Command: mh{__current__}"
+Write-Output "Folder: mh{__current_folder__}"
+Set-Location "mh{__root__}"</code></pre>
+        <p>Values are absolute paths with <code>\</code> separators for Windows paths and <code>/</code> for POSIX paths. They do not refer to the temporary execution script. Enabled custom parameters with the same keys override built-ins using the priority above. Quote paths when passing them to a shell. In Node.js, use <code>String.raw`mh{__current__}`</code>; in Python, use <code>r"mh{__current__}"</code> to avoid interpreting backslashes as escapes.</p>
+        <p>Built-ins appear in Macro completion and hover details. Folder and Workspace Environment editors have no current Command, so only <code>__root__</code> is available there. References to <code>__current__</code> or <code>__current_folder__</code> in their parameter values resolve when a Command uses those parameters. With <code>mhcall</code>, paths belong to the called Command, not its caller.</p>
       </div>
     </section>
 
@@ -141,7 +151,7 @@ local_value = mhgetenv("BUILD_MODE", ".")</code></pre>
         </div>
         <div class="command-help__notice">
           <strong>Scope and paths</strong>
-          <p>Without a path, read the selected Workspace Environment group. With a path, read only the target's selected parameter group, without merging parent Folders or Workspace Environment. Path rules match <code>mhsetenv</code>; both <code>--path=.</code> and <code>--path==.</code> are accepted. Only saved, enabled parameters participate, and Macro dependencies are resolved within the selected group. Unlike <code>mh{key}</code>, which is replaced before execution, <code>mhgetenv</code> reads the latest saved value when called. CMD prints the value; the other helpers return a string.</p>
+          <p>Without a path, read the selected Workspace Environment group. With a path, read only the target's selected parameter group, without merging parent Folders or Workspace Environment. Path rules match <code>mhsetenv</code>; both <code>--path=.</code> and <code>--path==.</code> are accepted. Only saved, enabled parameters participate, and Macro dependencies are resolved within the selected group, without injecting built-in path macros. Unlike <code>mh{key}</code>, which is replaced before execution, <code>mhgetenv</code> reads the latest saved value when called. CMD prints the value; the other helpers return a string.</p>
         </div>
         <div class="command-help__notice">
           <strong>Errors and empty values</strong>

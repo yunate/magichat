@@ -51,6 +51,7 @@ import { gMainApplication } from "../../main";
 import CommandScriptIcon from "./CommandScriptIcon.vue";
 import { CommandClientRpcObject } from "./commandClientRpcObject";
 import CommandEnvPanel from "./CommandEnvPanel.vue";
+import { createCommandBuiltinScope } from "./commandBuiltinMacros";
 import {
   gCommandBeforeAppQuitCallback,
   gCommandBeforeSettingsSaveCallback,
@@ -86,6 +87,7 @@ const workspaceData = shallowRef<CommandWorkspaceData>(commandWorkspaceDataSeria
 const commandPage = useTemplateRef<HTMLElement>("commandPage");
 const envPanel = useTemplateRef<{ requestClose: () => Promise<boolean> }>("envPanel");
 const workspaceName = computed(() => treeView.value?.selectedWorkspaceRef.value?.workspaceName ?? null);
+const workspacePath = computed(() => treeView.value?.selectedWorkspaceRef.value?.workspacePath ?? null);
 const tabPages = shallowReactive(new Map<string, CommandTabPageApi>());
 let commandStorage: RemoteObject<CommandStorageServerRpcApi> | null = null;
 let commandTreeView: TreeView | null = null;
@@ -236,7 +238,9 @@ async function call(
     throw new Error(`Called Command has no content: ${JSON.stringify(requestedPath)}`);
   }
 
-  const folderScopes: TextEditAdditionalParamScope[] = [];
+  const folderScopes: TextEditAdditionalParamScope[] = [
+    createCommandBuiltinScope(workspaceRef.workspacePath, item.path),
+  ];
   for (const folderPath of collectAncestorFolderPaths(workspaceRef.workspacePath, item.path)) {
     const { dataJson: folderDataJson } = await model.controller.getEntityData({
       kind: "folder",
@@ -982,6 +986,7 @@ function errorMessage(reason: unknown): string {
       v-if="gCommandEnvPanelOpen"
       ref="envPanel"
       :workspace-name="workspaceName"
+      :workspace-path="workspacePath"
       :data="workspaceData"
       :save-data="saveWorkspaceData"
       @close="closeEnvPanel"

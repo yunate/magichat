@@ -68,11 +68,34 @@ mh{build-target}
 
 Macro 按以下顺序覆盖, 越靠后的作用域优先级越高:
 
-1. 上级 Folder, 从最外层到最近一层.
-2. 当前 Item 选中的 Parameter Group.
-3. 当前选中的 Workspace Env 参数组.
+1. 内置路径 Macro.
+2. 上级 Folder, 从最外层到最近一层.
+3. 当前 Item 选中的 Parameter Group.
+4. 当前选中的 Workspace Env 参数组.
 
 禁用的参数不会参与解析. 参数值也可以引用其他 Macro, 但不能引用不存在的 key 或形成循环依赖.
+
+### 内置路径 Macro
+
+| Macro | 默认值 |
+| --- | --- |
+| `mh{__current__}` | 当前执行的 Command 原始 `.mh` 文件绝对路径, 不是临时执行脚本路径. |
+| `mh{__current_folder__}` | 当前 Command 原始 `.mh` 文件所在目录的绝对路径. |
+| `mh{__root__}` | 当前 Workspace 目录的绝对路径, 不是包含 Workspace 的 Command Root. |
+
+Windows 路径使用 `\` 分隔符, POSIX 路径保留 `/`, 普通目录末尾不带分隔符. 例如当前 Command 为 `D:\commands\demo\tools\build.mh`, 三个值分别是 `D:\commands\demo\tools\build.mh`, `D:\commands\demo\tools` 和 `D:\commands\demo`.
+
+```powershell
+Write-Output "Command: mh{__current__}"
+Write-Output "Folder: mh{__current_folder__}"
+Set-Location "mh{__root__}"
+```
+
+内置值无需配置, 会显示在脚本编辑器的 Macro 补全和悬浮提示中. 同名且启用的自定义参数可以按上述优先级覆盖它们. 参数值也可引用这些内置 Macro; 用于 shell 参数时应为路径加引号.
+
+Node.js 字符串中使用 `` String.raw`mh{__current__}` ``, Python 中使用 `r"mh{__current__}"`, 避免 Windows 路径中的反斜杠被解释为转义字符.
+
+Folder 和 Workspace Env 编辑器没有当前执行的 Command, 因而只提供 `__root__`. 在它们的参数值中引用 `__current__` 或 `__current_folder__` 时, 要到 Command 编辑器或执行解析时才有对应值, 单独编辑这些作用域时会显示未解析提示. `mhcall` 使用被调用 Command 的路径, 而不是调用方路径.
 
 ## CLI
 
@@ -182,7 +205,7 @@ call mhgetenv "VALUE"
 call mhgetenv "--path==." "VALUE"
 ```
 
-只读取已启用的 Key, 并解析选中参数组内的 Macro 依赖. 目标路径不存在, Key 不存在或未启用时返回空字符串 `""`, 与已有 Key 的空值不作区分. 路径语法错误, Workspace 不可用, 存储或权限错误, Macro 依赖错误以及 CLI/RPC 失败仍报错. PowerShell, Node.js 和 Python 会抛异常, CMD 返回非零退出码. B 使用不带 path 的 `mhsetenv` 更新 Workspace Environment 后, A 可以使用不带 path 的 `mhgetenv` 读取最新值. B 的局部 Macro 需要显式指定 B 的路径才能读取.
+只读取已启用的 Key, 并解析选中参数组内的 Macro 依赖, 不注入内置路径 Macro. 目标路径不存在, Key 不存在或未启用时返回空字符串 `""`, 与已有 Key 的空值不作区分. 路径语法错误, Workspace 不可用, 存储或权限错误, Macro 依赖错误以及 CLI/RPC 失败仍报错. PowerShell, Node.js 和 Python 会抛异常, CMD 返回非零退出码. B 使用不带 path 的 `mhsetenv` 更新 Workspace Environment 后, A 可以使用不带 path 的 `mhgetenv` 读取最新值. B 的局部 Macro 需要显式指定 B 的路径才能读取.
 
 ### mhcall
 

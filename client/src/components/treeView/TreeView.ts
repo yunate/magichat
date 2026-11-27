@@ -50,7 +50,7 @@ export type TreeViewOperations = {
   closeTabs(params: TreeViewCloseTabsParams): Promise<void>;
   setTabPinned(params: TreeViewSetTabPinnedParams): Promise<void>;
   reorderTabs(params: TreeViewReorderTabsParams): Promise<void>;
-  updateWorkspace(properties: TreeViewWorkspace): Promise<void>;
+  updateWorkspace(properties: TreeViewWorkspaceMetadata): Promise<void>;
   switchWorkspace(workspacePath: string): Promise<void>;
   createWorkspace(workspaceName: string): Promise<void>;
   renameWorkspace(workspacePath: string, newName: string): Promise<void>;
@@ -128,7 +128,7 @@ export class TreeViewController {
     return this._enqueue(() => this._operations.reorderTabs(params));
   }
 
-  public updateWorkspace(properties: TreeViewWorkspace): Promise<void> {
+  public updateWorkspace(properties: TreeViewWorkspaceMetadata): Promise<void> {
     return this._enqueue(() => this._operations.updateWorkspace(properties));
   }
 
@@ -430,10 +430,9 @@ export class TreeView {
     await this._saveWorkspace(this._requireWorkspaceClone());
   }
 
-  private async _updateWorkspace(properties: TreeViewWorkspace): Promise<void> {
+  private async _updateWorkspace(properties: TreeViewWorkspaceMetadata): Promise<void> {
     const workspacePath = this._state.value.selectedWorkspaceRef?.workspacePath;
     if (workspacePath === undefined) throw new Error("TreeView workspace is not selected");
-    this.tabsModel.install(workspacePath, properties);
     this._state.value = {
       ...this._state.value,
       workspace: this._workspaceMetadata(properties),
@@ -669,7 +668,7 @@ export class TreeView {
     return { ...structuredClone(workspace), ...snapshot };
   }
 
-  private _workspaceMetadata(workspace: TreeViewWorkspace): TreeViewWorkspaceMetadata {
+  private _workspaceMetadata(workspace: TreeViewWorkspaceMetadata): TreeViewWorkspaceMetadata {
     return {
       isSelected: workspace.isSelected,
       ui: structuredClone(workspace.ui),

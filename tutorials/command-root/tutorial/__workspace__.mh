@@ -1,8 +1,8 @@
 {
-  "isSelected": false,
+  "isSelected": true,
   "ui": {
     "layout": {
-      "sidebarWidth": 342
+      "sidebarWidth": 362
     }
   },
   "tabs": [
@@ -81,15 +81,10 @@
       "kind": "item",
       "path": "test-uac.mh",
       "isPinned": false
-    },
-    {
-      "kind": "folder",
-      "path": "get-env",
-      "isPinned": false
     }
   ],
-  "activeTabPath": "call/test-node-call.mh",
-  "previewTabPath": "get-env",
+  "activeTabPath": "test-uac.mh",
+  "previewTabPath": null,
   "data": {
     "selectedEnvGroupId": "de4f2968-ebec-4456-898b-bad45ad19f8d",
     "envGroups": [

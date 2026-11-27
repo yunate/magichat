@@ -6,11 +6,17 @@ import {
   type CommandWorkspaceData,
 } from "../../../../../../common/command";
 import PopupWindow from "../../../../components/PopupWindow.vue";
-import { TextEditComponent, type TextEditParamGroup } from "../../../../components/textEdit";
+import {
+  TextEditComponent,
+  type TextEditAdditionalParamScope,
+  type TextEditParamGroup,
+} from "../../../../components/textEdit";
 import { gMessageStore } from "../../../../messages/messageStore";
+import { createCommandBuiltinScope } from "./commandBuiltinMacros";
 
 type Props = {
   workspaceName: string | null;
+  workspacePath: string | null;
   data: CommandWorkspaceData;
   saveData: (data: CommandWorkspaceData) => Promise<void>;
 };
@@ -39,6 +45,12 @@ onMounted(() => window.addEventListener("keydown", onWindowKeydown));
 onUnmounted(() => {
   window.removeEventListener("keydown", onWindowKeydown);
 });
+
+function collectBuiltinParams(): readonly TextEditAdditionalParamScope[] {
+  return props.workspacePath === null
+    ? []
+    : [createCommandBuiltinScope(props.workspacePath, null)];
+}
 
 function updateParamGroups(groups: TextEditParamGroup[]): void {
   const envGroups = groups.map(cloneParamGroup);
@@ -155,6 +167,8 @@ defineExpose({ requestClose });
         :selected-group-id="editorGroupId"
         :is-text-area-visible="false"
         :is-param-expanded-initially="true"
+        :get-additional-params="collectBuiltinParams"
+        param-priority-description="Workspace Environment overrides built-in __root__, which is this Workspace directory. __current__ and __current_folder__ resolve only in a Command context."
         accessible-label="Workspace Environment variables"
         @update-param-groups="updateParamGroups"
         @update-selected-group-id="updateEditorGroupId"

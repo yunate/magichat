@@ -239,7 +239,10 @@ function closePopup(): void {
   margin: 0;
   font: inherit;
   line-height: inherit;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
   overflow-wrap: anywhere;
+  word-break: break-all;
   white-space: pre-wrap;
 }
 
@@ -248,7 +251,6 @@ function closePopup(): void {
   resize: none;
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-width: thin;
   scrollbar-color: transparent transparent;
   color: transparent;
   caret-color: var(--color-text);

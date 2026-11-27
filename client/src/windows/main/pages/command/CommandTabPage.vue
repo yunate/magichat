@@ -53,6 +53,7 @@ import type {
 import { TerminalComponent, type TerminalExposed } from "../../../../components/terminal";
 import type { TreeView } from "../../../../components/treeView";
 import CommandTerminalMenu from "./CommandTerminalMenu.vue";
+import { createCommandBuiltinScope } from "./commandBuiltinMacros";
 import type {
   CommandTabPageApi,
   CommandTabPageState,
@@ -152,7 +153,7 @@ let ancestorDataLoadId = 0;
 const ancestorFolderData = new Map<string, CommandFolderData>();
 const ancestorFolders = shallowRef<readonly TreeViewFolder[]>([]);
 const TERMINAL_STATUS_CHECK_INTERVAL_MS = 1000;
-const PARAM_PRIORITY_DESCRIPTION = "Priority, highest first: Workspace Environment, current group, nearest parent Folder, then outer parent Folders.";
+const PARAM_PRIORITY_DESCRIPTION = "Priority, highest first: Workspace Environment, current group, nearest parent Folder, outer parent Folders, then built-in path macros (__current__, __current_folder__, __root__). Built-ins use the Command being run; __root__ is its Workspace directory.";
 const scriptTypeOptions = SCRIPT_TYPES.map((scriptType) => ({
   value: scriptType,
   label: scriptType,
@@ -604,7 +605,13 @@ function itemTitleEnterHandler(event: KeyboardEvent): void {
 
 function collectAdditionalParams(): readonly TextEditAdditionalParamScope[] {
   void ancestorDataRevision.value;
-  return ancestorFolders.value.map((folder) => {
+  const workspacePath = props.treeView.selectedWorkspaceRef.value?.workspacePath;
+  if (workspacePath === undefined) throw new Error("Command workspace is unavailable");
+  const builtins = createCommandBuiltinScope(
+    workspacePath,
+    draft.value?.kind === "item" ? props.tab.path : null,
+  );
+  const folderScopes = ancestorFolders.value.map((folder) => {
     const data = props.getOpenFolderData(folder.path)
       ?? ancestorFolderData.get(folder.path);
     if (data === undefined) throw new Error("Command folder data is not loaded");
@@ -616,6 +623,7 @@ function collectAdditionalParams(): readonly TextEditAdditionalParamScope[] {
       params: selectedGroup.params,
     };
   });
+  return [builtins, ...folderScopes];
 }
 
 function collectWorkspaceEnv(): readonly TextEditAdditionalParamScope[] {

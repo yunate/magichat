@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last reviewed: 2026-11-19.
+Last reviewed: 2026-12-04.
 
 MagicHat is a local Windows developer toolbox maintained by
 [yunate](https://github.com/yunate). This policy describes the application as
@@ -14,10 +14,18 @@ Development runs use the repository data directory. Packaged runs use the
 application's per-user data directory, while custom Command Roots can point to
 directories selected by the user.
 
+Tools remember their latest text inputs and selected options in the application's
+browser-managed IndexedDB storage, including Token/JWT input in plaintext.
+Inputs are saved two seconds after the last edit and restored when a Tool is
+first opened. Generated results, selected images, files, and running queries are
+not stored by this feature. Saved inputs have no automatic expiry; they remain
+until overwritten or the application's browser data is deleted. Development and
+packaged runs use separate browser profiles.
+
 Task output, command lines, and parameters can contain confidential values.
-Macro parameters and logs are not a credential vault. Do not assume that they
-are encrypted or safe to publish. Review screenshots, logs, and issue attachments
-before sharing them.
+Tool inputs, Macro parameters, and logs are not a credential vault and are not
+encrypted by MagicHat. Do not assume that they are safe to publish. Review
+screenshots, logs, and issue attachments before sharing them.
 
 ## Update checks and downloads
 

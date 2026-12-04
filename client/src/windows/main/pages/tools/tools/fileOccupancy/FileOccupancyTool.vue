@@ -21,6 +21,7 @@ import {
   destroyFileOccupancyServerRpcObject,
 } from "../../../../../../bridge/remote_rpc_objects/fileOccupancy";
 import { gMainApplication } from "../../../../main";
+import { makeIndexedDbInput } from "../../../../../../storage/indexedDbInput";
 
 type ProcessMenuState = Readonly<{
   kind: "process";
@@ -68,6 +69,11 @@ const PROCESS_CHECK_INTERVAL_MS = 1000;
 const root = useTemplateRef<HTMLElement>("root");
 const columnTable = useTemplateRef<HTMLTableElement>("columnTable");
 const target = ref("");
+makeIndexedDbInput({
+  key: "tools.file-occupancy",
+  variables: { target },
+  parse: parseInputs,
+});
 const processes = ref<readonly FileOccupyingProcess[]>([]);
 const error = ref("");
 const isInitializing = ref(true);
@@ -133,6 +139,13 @@ const notifier: FileOccupancyClientRpcApi = {
     gMessageStore.pushMessage("error", message);
   },
 };
+
+function parseInputs(values: Readonly<Record<string, unknown>>): void {
+  if ("target" in values) {
+    if (typeof values.target !== "string") throw new Error("Saved target must be text.");
+    target.value = values.target;
+  }
+}
 
 async function initialize(): Promise<void> {
   try {

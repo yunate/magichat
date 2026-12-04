@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import MonacoDataEditor from "../../components/MonacoDataEditor.vue";
 import DataTransformLayout from "../../components/DataTransformLayout.vue";
+import { makeIndexedDbInput } from "../../../../../../storage/indexedDbInput";
 import { transformJson, type JsonMode } from "./json";
 
 const DEFAULT_JSON = '{"name":"magichat","tools":["json","url","hash"],"version":1,"nested":{"ok":true}}';
@@ -9,6 +10,23 @@ const DEFAULT_JSON = '{"name":"magichat","tools":["json","url","hash"],"version"
 const mode = ref<JsonMode>("format");
 const input = ref(DEFAULT_JSON);
 const copied = ref(false);
+
+makeIndexedDbInput({
+  key: "tools.json",
+  variables: { input, mode },
+  parse: parseInputs,
+});
+
+function parseInputs(values: Readonly<Record<string, unknown>>): void {
+  if ("input" in values) {
+    if (typeof values.input !== "string") throw new Error("Saved input must be text.");
+    input.value = values.input;
+  }
+  if ("mode" in values) {
+    if (values.mode !== "format" && values.mode !== "minify") throw new Error("Saved JSON mode is invalid.");
+    mode.value = values.mode;
+  }
+}
 
 const result = computed(() => transformJson(input.value, mode.value));
 const output = computed(() => (result.value.ok ? result.value.text : result.value.error));

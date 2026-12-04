@@ -2,12 +2,26 @@
 import { computed, ref } from "vue";
 import { vSelectAll } from "../../../../../../directives/vSelectAll";
 import ToolSplitLayout from "../../components/ToolSplitLayout.vue";
+import { makeIndexedDbInput } from "../../../../../../storage/indexedDbInput";
 import { convertCase } from "./case";
 
 const DEFAULT_TEXT = "getHTTPResponse id";
 
 const input = ref(DEFAULT_TEXT);
 const copiedLabel = ref("");
+
+makeIndexedDbInput({
+  key: "tools.case",
+  variables: { input },
+  parse: parseInputs,
+});
+
+function parseInputs(values: Readonly<Record<string, unknown>>): void {
+  if ("input" in values) {
+    if (typeof values.input !== "string") throw new Error("Saved input must be text.");
+    input.value = values.input;
+  }
+}
 
 const results = computed(() => convertCase(input.value));
 

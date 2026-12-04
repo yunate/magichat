@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { vSelectAll } from "../../../../../../directives/vSelectAll";
 import ToolSplitLayout from "../../components/ToolSplitLayout.vue";
+import { makeIndexedDbInput } from "../../../../../../storage/indexedDbInput";
 import { extractTimeClaims, parseJwt, type JwtResult } from "./jwt";
 
 const DEFAULT_TOKEN =
@@ -9,6 +10,19 @@ const DEFAULT_TOKEN =
 
 const input = ref(DEFAULT_TOKEN);
 const copiedKey = ref<"header" | "payload" | "">("");
+
+makeIndexedDbInput({
+  key: "tools.token",
+  variables: { input },
+  parse: parseInputs,
+});
+
+function parseInputs(values: Readonly<Record<string, unknown>>): void {
+  if ("input" in values) {
+    if (typeof values.input !== "string") throw new Error("Saved input must be text.");
+    input.value = values.input;
+  }
+}
 
 const result = computed<JwtResult>(() => parseJwt(input.value));
 

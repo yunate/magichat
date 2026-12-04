@@ -2,6 +2,7 @@
 import { ref, watch } from "vue";
 import { vSelectAll } from "../../../../../../directives/vSelectAll";
 import ToolSplitLayout from "../../components/ToolSplitLayout.vue";
+import { makeIndexedDbInput } from "../../../../../../storage/indexedDbInput";
 import { calculateShaDigest, HASH_ALGORITHMS, type HashAlgorithm } from "./hash";
 
 const DEFAULT_TEXT = "Hello, MagicHat! 👋";
@@ -11,6 +12,24 @@ const algorithm = ref<HashAlgorithm>("SHA-256");
 const digest = ref("");
 const error = ref("");
 const copied = ref(false);
+
+makeIndexedDbInput({
+  key: "tools.hash",
+  variables: { input, algorithm },
+  parse: parseInputs,
+});
+
+function parseInputs(values: Readonly<Record<string, unknown>>): void {
+  if ("input" in values) {
+    if (typeof values.input !== "string") throw new Error("Saved input must be text.");
+    input.value = values.input;
+  }
+  if ("algorithm" in values) {
+    const savedAlgorithm = HASH_ALGORITHMS.find((candidate) => candidate === values.algorithm);
+    if (savedAlgorithm === undefined) throw new Error("Saved hash algorithm is invalid.");
+    algorithm.value = savedAlgorithm;
+  }
+}
 
 // crypto.subtle.digest is async, so a slower earlier call could overwrite a later result;
 // a monotonic token drops any reply that is no longer the latest request.

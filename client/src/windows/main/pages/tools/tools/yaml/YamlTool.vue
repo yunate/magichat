@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import MonacoDataEditor, { type DataEditorLanguage } from "../../components/MonacoDataEditor.vue";
 import DataTransformLayout from "../../components/DataTransformLayout.vue";
+import { makeIndexedDbInput } from "../../../../../../storage/indexedDbInput";
 import { transformYaml, type YamlMode } from "./yaml";
 
 const DEFAULT_JSON = '{"name":"magichat","tools":["yaml","qr"],"version":1,"nested":{"ok":true}}';
@@ -10,6 +11,23 @@ const DEFAULT_YAML = "name: magichat\ntools:\n  - yaml\n  - qr\nversion: 1\nnest
 const mode = ref<YamlMode>("toYaml");
 const input = ref(DEFAULT_JSON);
 const copied = ref(false);
+
+makeIndexedDbInput({
+  key: "tools.yaml",
+  variables: { input, mode },
+  parse: parseInputs,
+});
+
+function parseInputs(values: Readonly<Record<string, unknown>>): void {
+  if ("input" in values) {
+    if (typeof values.input !== "string") throw new Error("Saved input must be text.");
+    input.value = values.input;
+  }
+  if ("mode" in values) {
+    if (values.mode !== "toYaml" && values.mode !== "toJson") throw new Error("Saved YAML mode is invalid.");
+    mode.value = values.mode;
+  }
+}
 
 const result = computed(() => transformYaml(input.value, mode.value));
 const output = computed(() => (result.value.ok ? result.value.text : result.value.error));

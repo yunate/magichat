@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import PopupSelect from "../../../../../../components/PopupSelect.vue";
 import { vSelectAll } from "../../../../../../directives/vSelectAll";
 import ToolSplitLayout from "../../components/ToolSplitLayout.vue";
+import { makeIndexedDbInput } from "../../../../../../storage/indexedDbInput";
 import { toReadable, toTimestamp, type TimestampUnit } from "./timestamp";
 
 type Mode = "toDate" | "toTimestamp";
@@ -16,6 +17,28 @@ const mode = ref<Mode>("toDate");
 const unit = ref<TimestampUnit>("seconds");
 const input = ref(String(Math.floor(Date.now() / 1000)));
 const copiedLabel = ref("");
+
+makeIndexedDbInput({
+  key: "tools.timestamp",
+  variables: { input, mode, unit },
+  parse: parseInputs,
+});
+
+function parseInputs(values: Readonly<Record<string, unknown>>): void {
+  if ("input" in values) {
+    if (typeof values.input !== "string") throw new Error("Saved input must be text.");
+    input.value = values.input;
+  }
+  if ("mode" in values) {
+    if (values.mode !== "toDate" && values.mode !== "toTimestamp") throw new Error("Saved timestamp mode is invalid.");
+    mode.value = values.mode;
+  }
+  if ("unit" in values) {
+    const savedUnit = UNIT_OPTIONS.find((option) => option.value === values.unit);
+    if (savedUnit === undefined) throw new Error("Saved timestamp unit is invalid.");
+    unit.value = savedUnit.value;
+  }
+}
 
 const inputLabel = computed(() => (mode.value === "toDate" ? "Timestamp" : "Date"));
 const inputPlaceholder = computed(() =>

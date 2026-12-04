@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { vSelectAll } from "../../../../../../directives/vSelectAll";
 import ToolSplitLayout from "../../components/ToolSplitLayout.vue";
+import { makeIndexedDbInput } from "../../../../../../storage/indexedDbInput";
 import { transformUrl, type UrlMode } from "./url";
 
 const DEFAULT_TEXT = "https://example.com/search?q=hello world&tag=a+b";
@@ -9,6 +10,23 @@ const DEFAULT_TEXT = "https://example.com/search?q=hello world&tag=a+b";
 const mode = ref<UrlMode>("encode");
 const input = ref(DEFAULT_TEXT);
 const copied = ref(false);
+
+makeIndexedDbInput({
+  key: "tools.url",
+  variables: { input, mode },
+  parse: parseInputs,
+});
+
+function parseInputs(values: Readonly<Record<string, unknown>>): void {
+  if ("input" in values) {
+    if (typeof values.input !== "string") throw new Error("Saved input must be text.");
+    input.value = values.input;
+  }
+  if ("mode" in values) {
+    if (values.mode !== "encode" && values.mode !== "decode") throw new Error("Saved URL mode is invalid.");
+    mode.value = values.mode;
+  }
+}
 
 const inputLabel = computed(() => (mode.value === "encode" ? "Plain Text" : "Encoded Text"));
 const outputLabel = computed(() => (mode.value === "encode" ? "Encoded Text" : "Plain Text"));

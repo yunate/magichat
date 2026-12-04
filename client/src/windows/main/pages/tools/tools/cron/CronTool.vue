@@ -2,11 +2,25 @@
 import { computed, ref } from "vue";
 import { vSelectAll } from "../../../../../../directives/vSelectAll";
 import ToolSplitLayout from "../../components/ToolSplitLayout.vue";
+import { makeIndexedDbInput } from "../../../../../../storage/indexedDbInput";
 import { calculateNextRuns, describeCron, parseCron } from "./cron";
 
 const NEXT_COUNT = 5;
 
 const input = ref("*/5 9-17 * * 1-5");
+
+makeIndexedDbInput({
+  key: "tools.cron",
+  variables: { input },
+  parse: parseInputs,
+});
+
+function parseInputs(values: Readonly<Record<string, unknown>>): void {
+  if ("input" in values) {
+    if (typeof values.input !== "string") throw new Error("Saved input must be text.");
+    input.value = values.input;
+  }
+}
 
 const parsed = computed(() => parseCron(input.value));
 const description = computed(() => (parsed.value.ok ? describeCron(input.value) : ""));

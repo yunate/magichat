@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { vSelectAll } from "../../../../../../directives/vSelectAll";
 import ToolSplitLayout from "../../components/ToolSplitLayout.vue";
+import { makeIndexedDbInput } from "../../../../../../storage/indexedDbInput";
 import { decodeBase64, encodeBase64 } from "./base64";
 
 type Mode = "encode" | "decode";
@@ -16,6 +17,23 @@ const DEFAULT_TEXT = "Hello, world! 👋";
 const mode = ref<Mode>("encode");
 const input = ref(DEFAULT_TEXT);
 const copied = ref(false);
+
+makeIndexedDbInput({
+  key: "tools.base64",
+  variables: { input, mode },
+  parse: parseInputs,
+});
+
+function parseInputs(values: Readonly<Record<string, unknown>>): void {
+  if ("input" in values) {
+    if (typeof values.input !== "string") throw new Error("Saved input must be text.");
+    input.value = values.input;
+  }
+  if ("mode" in values) {
+    if (values.mode !== "encode" && values.mode !== "decode") throw new Error("Saved Base64 mode is invalid.");
+    mode.value = values.mode;
+  }
+}
 
 const inputLabel = computed(() => (mode.value === "encode" ? "Plain text" : "Base64"));
 const outputLabel = computed(() => (mode.value === "encode" ? "Base64" : "Plain text"));

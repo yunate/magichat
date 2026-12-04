@@ -31,6 +31,7 @@ import MarkdownIt from "markdown-it";
 import { onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import SplitContainer from "../../../../../../components/SplitContainer.vue";
 import { gMessageStore } from "../../../../../../messages/messageStore";
+import { makeIndexedDbInput } from "../../../../../../storage/indexedDbInput";
 import MonacoMarkdownEditor from "./MonacoMarkdownEditor.vue";
 
 type SelectionTransform = Readonly<{
@@ -79,6 +80,11 @@ const isEditorHidden = ref(false);
 const isPreviewHidden = ref(false);
 const isFullscreen = ref(false);
 const isScrollSynced = ref(true);
+makeIndexedDbInput({
+  key: "tools.markdown",
+  variables: { source, isScrollSynced },
+  parse: parseInputs,
+});
 const toolRoot = useTemplateRef<HTMLElement>("toolRoot");
 const editor = useTemplateRef<InstanceType<typeof MonacoMarkdownEditor>>("editor");
 const preview = useTemplateRef<HTMLElement>("preview");
@@ -95,6 +101,17 @@ watch([source, isPreviewHidden], ([value, isHidden]) => {
     previewRenderTimer = null;
   }, 80);
 });
+
+function parseInputs(values: Readonly<Record<string, unknown>>): void {
+  if ("source" in values) {
+    if (typeof values.source !== "string") throw new Error("Saved Markdown source must be text.");
+    source.value = values.source;
+  }
+  if ("isScrollSynced" in values) {
+    if (typeof values.isScrollSynced !== "boolean") throw new Error("Saved scroll synchronization option is invalid.");
+    isScrollSynced.value = values.isScrollSynced;
+  }
+}
 
 function renderMarkdown(value: string): string {
   const environment = {};

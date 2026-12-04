@@ -4,6 +4,7 @@ import type { LoggerMessage, PSM, Worker } from "tesseract.js";
 import PopupSelect from "../../../../../../components/PopupSelect.vue";
 import { vSelectAll } from "../../../../../../directives/vSelectAll";
 import ToolSplitLayout from "../../components/ToolSplitLayout.vue";
+import { makeIndexedDbInput } from "../../../../../../storage/indexedDbInput";
 
 type OcrLanguage = "chi_sim+eng" | "eng" | "chi_tra+eng" | "jpn+eng";
 type OcrLayout = "screenshot" | "document" | "textBlock" | "singleLine";
@@ -49,6 +50,25 @@ const progress = ref(0);
 const isDragging = ref(false);
 const isRunning = ref(false);
 const isCleaningUp = ref(false);
+
+makeIndexedDbInput({
+  key: "tools.image-ocr",
+  variables: { selectedLanguage, selectedLayout },
+  parse: parseInputs,
+});
+
+function parseInputs(values: Readonly<Record<string, unknown>>): void {
+  if ("selectedLanguage" in values) {
+    const language = LANGUAGE_OPTIONS.find((option) => option.value === values.selectedLanguage);
+    if (language === undefined) throw new Error("Saved OCR language is invalid.");
+    selectedLanguage.value = language.value;
+  }
+  if ("selectedLayout" in values) {
+    const layout = LAYOUT_OPTIONS.find((option) => option.value === values.selectedLayout);
+    if (layout === undefined) throw new Error("Saved OCR layout is invalid.");
+    selectedLayout.value = layout.value;
+  }
+}
 
 let currentWorker: Worker | null = null;
 let workerCreation: Promise<Worker> | null = null;

@@ -3,6 +3,7 @@ import { ImagePlus, Save, X } from "@lucide/vue";
 import { onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { vSelectAll } from "../../../../../../directives/vSelectAll";
 import ToolSplitLayout from "../../components/ToolSplitLayout.vue";
+import { makeIndexedDbInput } from "../../../../../../storage/indexedDbInput";
 import { generateQrDataUrl } from "./qr";
 
 const DEFAULT_TEXT = "https://ko-fi.com/magichat";
@@ -13,6 +14,19 @@ const input = ref(DEFAULT_TEXT);
 const centerImageUrl = ref("");
 const dataUrl = ref("");
 const error = ref("");
+
+makeIndexedDbInput({
+  key: "tools.qr",
+  variables: { input },
+  parse: parseInputs,
+});
+
+function parseInputs(values: Readonly<Record<string, unknown>>): void {
+  if ("input" in values) {
+    if (typeof values.input !== "string") throw new Error("Saved input must be text.");
+    input.value = values.input;
+  }
+}
 
 let latestToken = 0;
 

@@ -2,11 +2,33 @@
 import { computed, ref } from "vue";
 import { vSelectAll } from "../../../../../../directives/vSelectAll";
 import ToolSplitLayout from "../../components/ToolSplitLayout.vue";
+import { makeIndexedDbInput } from "../../../../../../storage/indexedDbInput";
 import { runRegex } from "./regex";
 
 const pattern = ref("(\\w+)@(\\w+\\.\\w+)");
 const flags = ref("g");
 const text = ref("Contact alice@example.com or bob@test.org for more information.");
+
+makeIndexedDbInput({
+  key: "tools.regex",
+  variables: { pattern, flags, text },
+  parse: parseInputs,
+});
+
+function parseInputs(values: Readonly<Record<string, unknown>>): void {
+  if ("pattern" in values) {
+    if (typeof values.pattern !== "string") throw new Error("Saved regex pattern must be text.");
+    pattern.value = values.pattern;
+  }
+  if ("flags" in values) {
+    if (typeof values.flags !== "string") throw new Error("Saved regex flags must be text.");
+    flags.value = values.flags;
+  }
+  if ("text" in values) {
+    if (typeof values.text !== "string") throw new Error("Saved test text must be text.");
+    text.value = values.text;
+  }
+}
 
 const result = computed(() => runRegex(pattern.value, flags.value, text.value));
 </script>

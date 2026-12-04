@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { ref, watch } from "vue";
 import PopupSelect from "../../../../../../components/PopupSelect.vue";
 import { vSelectAll } from "../../../../../../directives/vSelectAll";
 import ToolSplitLayout from "../../components/ToolSplitLayout.vue";
+import { makeIndexedDbInput } from "../../../../../../storage/indexedDbInput";
 import { CHARSETS, generateUuidV4, randomString } from "./uuid";
 
 type Mode = "uuid" | "random";
 
 const mode = ref<Mode>("uuid");
-const count = ref(5);
-const length = ref(16);
+const count = ref<number | string>(5);
+const length = ref<number | string>(16);
 const charsetId = ref(CHARSETS[0].id);
 const output = ref("");
 const copied = ref(false);
@@ -18,7 +19,35 @@ const charsetOptions = CHARSETS.map((charset) => ({
   label: charset.label,
 }));
 
-onMounted(generate);
+const isInputInitialized = makeIndexedDbInput({
+  key: "tools.uuid",
+  variables: { mode, count, length, charsetId },
+  parse: parseInputs,
+});
+
+function parseInputs(values: Readonly<Record<string, unknown>>): void {
+  if ("mode" in values) {
+    if (values.mode !== "uuid" && values.mode !== "random") throw new Error("Saved generator mode is invalid.");
+    mode.value = values.mode;
+  }
+  if ("count" in values) count.value = parseNumericInput(values.count);
+  if ("length" in values) length.value = parseNumericInput(values.length);
+  if ("charsetId" in values) {
+    const charset = CHARSETS.find((candidate) => candidate.id === values.charsetId);
+    if (charset === undefined) throw new Error("Saved character set is invalid.");
+    charsetId.value = charset.id;
+  }
+}
+
+function parseNumericInput(value: unknown): number | string {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  throw new Error("Saved numeric input is invalid.");
+}
+
+watch(isInputInitialized, (initialized) => {
+  if (initialized) generate();
+});
 
 function generate(): void {
   const total = clampCount(count.value);
@@ -34,13 +63,13 @@ function generate(): void {
   copied.value = false;
 }
 
-function clampCount(value: number): number {
-  if (!Number.isFinite(value)) return 1;
+function clampCount(value: number | string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 1;
   return Math.min(Math.max(Math.trunc(value), 1), 100);
 }
 
-function clampLength(value: number): number {
-  if (!Number.isFinite(value)) return 1;
+function clampLength(value: number | string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 1;
   return Math.min(Math.max(Math.trunc(value), 1), 256);
 }
 

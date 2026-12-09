@@ -24,7 +24,7 @@ class CliEnvironment {
     context: CliExecutionContext,
   ): NodeJS.ProcessEnv {
     const paths = gApplicationPaths;
-    const sanitizedEnvironment = this._removeCliExecutionContext(environment);
+    const sanitizedEnvironment = this._sanitizeEnvironment(environment);
     return {
       ...sanitizedEnvironment,
       [CLI_BRIDGE_PIPE_PATH_ENVIRONMENT_KEY]: getCliBridgePipePath(paths.userDataDir),
@@ -39,11 +39,12 @@ class CliEnvironment {
     };
   }
 
-  private _removeCliExecutionContext(environment: Readonly<NodeJS.ProcessEnv>): NodeJS.ProcessEnv {
+  private _sanitizeEnvironment(environment: Readonly<NodeJS.ProcessEnv>): NodeJS.ProcessEnv {
     const result: NodeJS.ProcessEnv = {};
     for (const [key, value] of Object.entries(environment)) {
       const normalizedKey = key.toUpperCase();
-      if (normalizedKey === CLI_PAGE_ENVIRONMENT_KEY
+      if (normalizedKey === "ELECTRON_RUN_AS_NODE"
+        || normalizedKey === CLI_PAGE_ENVIRONMENT_KEY
         || normalizedKey === CLI_TASK_ID_ENVIRONMENT_KEY) continue;
       result[key] = value;
     }

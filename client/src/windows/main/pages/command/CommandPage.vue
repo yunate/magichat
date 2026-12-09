@@ -742,7 +742,7 @@ function installTabGuards(model: TreeView): void {
     const closableIds = requestedPaths.filter((path) => !skippedIds.has(path));
     const discardedIds = [...discardedDraftIds].filter((id) => closableIds.includes(id));
     await discardDrafts(discardedIds);
-    const tabPaths = closableIds.filter((path) => !discardedDraftIds.has(path));
+    const tabPaths = closableIds;
     if (tabPaths.length > 0) await closeTabs({
       ...params,
       tabPaths,
@@ -813,7 +813,13 @@ async function prepareToLeave(
 }
 
 async function discardDrafts(draftIds: ReadonlySet<string> | readonly string[]): Promise<void> {
-  for (const id of draftIds) await tabPages.get(id)?.discardDraft();
+  for (const id of draftIds) {
+    try {
+      await tabPages.get(id)?.discardDraft();
+    } catch {
+      continue;
+    }
+  }
 }
 
 async function prepareRunningTerminals(

@@ -1,10 +1,12 @@
 import type { Socket } from "node:net";
+import { spawn, type ChildProcess } from "node:child_process";
 import { applicationPathsOptionsSerializer, type ApplicationPathsOptions } from "../../../common/applicationPaths";
 import type { TerminalRuntimeServiceApi } from "../../../common/terminal";
 import { BridgePeer } from "../../../common/ipc_bridge/peer";
 import { PipeBridgeSocket } from "../../../common/ipc_bridge/pipeBridgeSocket";
 import { BridgeRouter } from "../../../common/ipc_bridge/rpc";
 import type {
+  NativeWorkerEventsClientRpcApi,
   UacBrokerReadyInfo,
   UacBrokerServerRpcApi,
 } from "../../../common/uac/uacBrokerRpcApi";
@@ -53,7 +55,40 @@ export class UacBroker implements UacBrokerServerRpcApi {
     return BridgeRouter.returnRemoteObj(gTerminalRuntimeService);
   }
 
+  public async startNativeWorker(pipePath: string, token: string, events: NativeWorkerEventsClientRpcApi): Promise<number> {
+    if (typeof token !== "string" || !/^[a-f0-9]{32}$/.test(token)
+      || pipePath !== `\\\\.\\pipe\\magichat-native-worker-${this._mainProcessId}-${token}`
+      || events === null || typeof events !== "object" || typeof events.onExit !== "function") {
+      throw new Error("Invalid native worker launch parameters");
+    }
+    if (this._nativeWorker !== null) throw new Error("Native worker is already started");
+    const child = spawn(gApplicationPaths.nativeWorkerExecutablePath, [pipePath, token], {
+      windowsHide: true,
+      stdio: ["ignore", "inherit", "inherit"],
+    });
+    this._nativeWorker = child;
+    child.once("close", () => {
+      if (this._nativeWorker === child) this._nativeWorker = null;
+      const processId = child.pid;
+      if (processId === undefined) return;
+      void Promise.resolve().then(() => events.onExit(processId)).catch((error: unknown) => {
+        console.error("Native worker exit notification failed.", error);
+      });
+    });
+    return new Promise<number>((resolve, reject) => {
+      child.once("error", () => reject(new Error("Could not start elevated native worker")));
+      child.once("spawn", () => {
+        if (child.pid === undefined) {
+          reject(new Error("Native worker has no process ID"));
+          return;
+        }
+        resolve(child.pid);
+      });
+    });
+  }
+
   public async shutdown(): Promise<void> {
+    if (this._nativeWorker !== null) throw new Error("Native worker must exit before shutting down UAC Broker");
     await gPtyFactory.dispose();
     setImmediate(() => {
       void this._peer.close().catch((error: unknown): void => {
@@ -93,5 +128,6 @@ export class UacBroker implements UacBrokerServerRpcApi {
   private readonly _fileOccupancyRpcObject: FileOccupancyUacRpcObject;
   private readonly _mainProcessId: number;
   private readonly _token: string;
+  private _nativeWorker: ChildProcess | null = null;
   private _mainProcessMonitor: NodeJS.Timeout | null = null;
 }

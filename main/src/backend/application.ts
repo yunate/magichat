@@ -1,8 +1,10 @@
 import { COMMAND_CONFIG_KEY } from "../../../common/config/command";
+import { MOUSE_TRAIL_CONFIG_KEY } from "../../../common/config/mouseTrail";
 import { BridgeRouter } from "../../../common/ipc_bridge/rpc";
 import { gApplicationPaths } from "../infra/applicationPaths";
 import { gConfigManager } from "./infra/configManager";
 import { gCliBridge } from "./services/cli/cliBridge";
+import { gNativeWorkerService } from "./services/nativeWorker/nativeWorkerService";
 import { gTaskManager } from "./services/tasks/taskManager";
 import { gPtyFactory } from "./services/terminal/ptyFactory";
 import { gTerminalRuntimeService } from "./services/terminal/terminalRuntimeService";
@@ -19,13 +21,21 @@ export class BackendApplication {
     await this._updateTerminalInitialPath();
     this._unsubscribeConfigChanges = gConfigManager.onChange((configKey) => {
       if (configKey === COMMAND_CONFIG_KEY) void this._updateTerminalInitialPath();
+      if (configKey === MOUSE_TRAIL_CONFIG_KEY) {
+        void this._updateMouseTrailConfig().catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : String(error);
+          console.error(`[mouse-trail] configuration apply failed: ${message}`);
+        });
+      }
     });
+    await this._updateMouseTrailConfig();
     gTaskManager.startQueuedTasks();
   }
 
   public async dispose(): Promise<void> {
     this._unsubscribeConfigChanges?.();
     this._unsubscribeConfigChanges = null;
+    await gNativeWorkerService.dispose();
     await gPtyFactory.dispose();
     await gCliBridge.stop();
     await gTerminalRuntimeService.disposeAll();
@@ -48,6 +58,11 @@ export class BackendApplication {
       const message = error instanceof Error ? error.message : String(error);
       console.error(`[terminal] prewarming configuration failed: ${message}`);
     }
+  }
+
+  private _updateMouseTrailConfig(): Promise<void> {
+    const config = gConfigManager.get(MOUSE_TRAIL_CONFIG_KEY);
+    return gNativeWorkerService.getMouseTrailService().applyConfig(config);
   }
 
   private _unsubscribeConfigChanges: (() => void) | null = null;

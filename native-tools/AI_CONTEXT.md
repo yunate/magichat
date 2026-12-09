@@ -6,6 +6,7 @@ Windows native projects and their shared incremental build entry.
 
 - `native-projects.json` is the authoritative project table. Each row declares input paths, a build script, a target executable, and the last successful source and target SHA-256 hashes.
 - [`common/`](common/AI_CONTEXT.md) owns header-only Win32 resource, error, and command-line primitives shared by native projects.
+- [`native-worker/`](native-worker/AI_CONTEXT.md) owns the general-purpose NativeWorker and its dedicated bounded bidirectional binary pipe. Backend launches its fixed executable normally unless Force UAC is enabled or the existing elevated UAC Broker is ready; Broker launches inherit elevation, and the worker never requests it itself. Its pipe thread synchronously dispatches requests through a main-thread message window. C++ `NativeWorkerService` owns lifecycle messages and delegates initialized feature requests through `onMessage()`. Mouse Trail validates complete configuration and owns main-thread Win32 input hooks and a transparent overlay for local fading trails and particles.
 - `build-all-natives.bat` is the stable entry used once by the root npm build. Startup and packaging reach it through that build chain. It invokes `build-all-natives.ps1` for structured manifest parsing and hashing.
 - [`cli-helper/`](cli-helper/AI_CONTEXT.md) owns the native CLI bridge client and classified language integrations.
 - [`js-launcher/`](js-launcher/AI_CONTEXT.md) owns JavaScript process launch through the current Electron or MagicHat executable, including optional elevation.

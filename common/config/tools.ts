@@ -2,7 +2,7 @@ import { ISerializer } from "../serializer";
 import { ValidateUtils } from "../validator";
 
 export const TOOLS_CONFIG_KEY = "tools";
-export const TOOL_CATEGORIES = ["system", "text-data", "developer", "image"] as const;
+export const TOOL_CATEGORIES = ["system", "mouse-keyboard", "text-data", "developer", "image"] as const;
 export const TOOLS_GROUP_IDS = ["favorites", ...TOOL_CATEGORIES] as const;
 
 export type ToolCategory = typeof TOOL_CATEGORIES[number];

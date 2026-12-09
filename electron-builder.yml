@@ -32,6 +32,8 @@ extraResources:
   - from: node_modules/node-pty
     to: uac-broker/node_modules/node-pty
 extraFiles:
+  - from: native-tools/native-worker/bin/native-worker.exe
+    to: native-tools/native-worker/bin/native-worker.exe
   - from: native-tools/ddwhouses/bin/ddwhouses.exe
     to: native-tools/ddwhouses/bin/ddwhouses.exe
   - from: native-tools/cli-helper/bin/magichat-cli.exe

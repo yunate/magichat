@@ -20,6 +20,7 @@ type ToolGroup = Readonly<{
 
 const TOOL_GROUP_TITLES: Readonly<Record<ToolCategory, string>> = {
   system: "System",
+  "mouse-keyboard": "Mouse & Keyboard",
   "text-data": "Text & Data",
   developer: "Developer",
   image: "Image",

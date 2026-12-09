@@ -2,6 +2,19 @@
     "version":  1,
     "projects":  [
                      {
+                         "name":  "native-worker",
+                         "inputPaths":  [
+                                            "native-worker/src",
+                                            "common/include/windowsError.h",
+                                            "common/include/windowsHandle.h",
+                                            "common/include/windowsResources.h"
+                                        ],
+                         "buildScript":  "native-worker/src/build-native.bat",
+                         "targetExecutable":  "native-worker/bin/native-worker.exe",
+                         "sourceHash":  "4c7c6b12baeeff6210d1cef081e35ffeed8817e4ea2498dc0af9dc524f152ee4",
+                         "targetHash":  "85b91bcd9d526393013878b4bf64075612eb8f91be03bec332a251c2a9259d1c"
+                     },
+                     {
                          "name":  "cli-helper",
                          "inputPaths":  [
                                             "cli-helper/src",
@@ -11,7 +24,7 @@
                          "buildScript":  "cli-helper/src/build-native.bat",
                          "targetExecutable":  "cli-helper/bin/magichat-cli.exe",
                          "sourceHash":  "37e8233f18117443b60ccb7debe54bce05e886e756b572b3704234ec8e8e745a",
-                         "targetHash":  "91d785e1d8178bd5655460ebf5092e48afaff9425036c56f28e549334dc93739"
+                         "targetHash":  "fee81d013361c3ff0f0f2e8a894223c70ca2b44053557de35e3dddcdb548bb3c"
                      },
                      {
                          "name":  "js-launcher",
@@ -23,7 +36,7 @@
                          "buildScript":  "js-launcher/src/build-native.bat",
                          "targetExecutable":  "js-launcher/bin/js-launcher.exe",
                          "sourceHash":  "282755fcb1ef67ea1389404582946bf11bfd1dc5bf436e3845779e3eb6af1882",
-                         "targetHash":  "27d8c39cdf000b711a8964478e124336ea9c069af9c2436cc1f1ddcae2fc8fc3"
+                         "targetHash":  "badf5423074864f248d7217bdf22bbf82c75d1754185711b50ded51eb815d9e1"
                      },
                      {
                          "name":  "launcher",
@@ -37,7 +50,7 @@
                          "buildScript":  "launcher/src/build-native.bat",
                          "targetExecutable":  "launcher/bin/launcher.exe",
                          "sourceHash":  "a004ae5e998f2fea160dc61e889dc5e718015a45ba8e4bbe800317e885ed7074",
-                         "targetHash":  "caecbc7a5fe1882e5c1874cff5c9b0b0886cb7cb0fa9693fec52f5071bd4934f"
+                         "targetHash":  "4209bd0764365be3a3047150ad272f9b0d40b61a83c8c62d3bef4dfbbf1b3833"
                      }
                  ]
 }

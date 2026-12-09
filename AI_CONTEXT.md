@@ -16,7 +16,7 @@ MagicHat is a local Electron toolbox organized as one npm workspace.
 
 ## Workspace
 
-- Root `package.json` declares client, common, and main as npm workspaces. The native CLI Helper and JavaScript Launcher are built independently with MSVC; the UAC Broker is a TypeScript bundle executed by Electron or MagicHat in Node mode.
+- Root `package.json` declares client, common, and main as npm workspaces. Native projects, including the general-purpose NativeWorker, are built independently with MSVC; the UAC Broker is a TypeScript bundle executed by Electron or MagicHat in Node mode.
 - Root `VERSION` is the single application version source and uses four numeric components. The renderer displays the complete value; packaging maps the first three components to npm-compatible package metadata and uses all four for Windows file metadata and installer artifact names.
 - Dependencies, registry configuration, and locking are owned by root `node_modules/`, `.npmrc`, and `package-lock.json`.
 - `tsconfig.base.json` contains compiler options shared by renderer and main. Each module keeps its runtime-specific settings.

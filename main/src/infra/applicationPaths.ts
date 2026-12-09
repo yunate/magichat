@@ -79,6 +79,10 @@ export class ApplicationPaths {
     return path.join(this.nativeToolsDirectoryPath, "js-launcher", "bin", "js-launcher.exe");
   }
 
+  public get nativeWorkerExecutablePath(): string {
+    return path.join(this.nativeToolsDirectoryPath, "native-worker", "bin", "native-worker.exe");
+  }
+
   public get cliCommandDirectoryPath(): string {
     return path.join(this.nativeToolsDirectoryPath, "cli-helper", "cmd");
   }

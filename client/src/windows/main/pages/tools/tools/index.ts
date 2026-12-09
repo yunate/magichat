@@ -15,6 +15,7 @@ import { yamlTool } from "./yaml";
 import { qrTool } from "./qr";
 import { imageOcrTool } from "./imageOcr";
 import { fileOccupancyTool } from "./fileOccupancy";
+import { mouseTrailTool } from "./mouseTrail";
 
 gToolsRegistry.registerTool(markdownTool);
 gToolsRegistry.registerTool(base64Tool);
@@ -32,3 +33,4 @@ gToolsRegistry.registerTool(yamlTool);
 gToolsRegistry.registerTool(qrTool);
 gToolsRegistry.registerTool(imageOcrTool);
 gToolsRegistry.registerTool(fileOccupancyTool);
+gToolsRegistry.registerTool(mouseTrailTool);

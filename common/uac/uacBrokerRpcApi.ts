@@ -6,10 +6,15 @@ export type UacBrokerReadyInfo = Readonly<{
   token: string;
 }>;
 
+export interface NativeWorkerEventsClientRpcApi {
+  onExit(processId: number): void;
+}
+
 export interface UacBrokerServerRpcApi {
   getReadyInfo(): UacBrokerReadyInfo;
   init(options: ApplicationPathsOptions): void;
   setTerminalInitialPath(initialPath: string): void;
   getUacTerminalRuntimeService(): TerminalRuntimeServiceApi;
+  startNativeWorker(pipePath: string, token: string, events: NativeWorkerEventsClientRpcApi): Promise<number>;
   shutdown(): Promise<void>;
 }

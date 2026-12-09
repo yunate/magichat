@@ -13,78 +13,23 @@
       "isPinned": false
     },
     {
-      "kind": "folder",
-      "path": "targets",
-      "isPinned": false
-    },
-    {
       "kind": "item",
       "path": "set-env/node-mhsetenv.mh",
       "isPinned": false
     },
     {
       "kind": "item",
-      "path": "test-cmd-cd.mh",
+      "path": "set-env/cmd-mhsetenv.mh",
       "isPinned": false
     },
     {
       "kind": "item",
-      "path": "get-env/show env.mh",
-      "isPinned": false
-    },
-    {
-      "kind": "folder",
-      "path": "call",
-      "isPinned": false
-    },
-    {
-      "kind": "item",
-      "path": "get-env/node-mhgetenv.mh",
-      "isPinned": false
-    },
-    {
-      "kind": "item",
-      "path": "get-env/cmd-mhgetenv.mh",
-      "isPinned": false
-    },
-    {
-      "kind": "item",
-      "path": "Untitled.mh",
-      "isPinned": false
-    },
-    {
-      "kind": "item",
-      "path": "call/test-node-call.mh",
-      "isPinned": false
-    },
-    {
-      "kind": "item",
-      "path": "call/test-ps-call.mh",
-      "isPinned": false
-    },
-    {
-      "kind": "item",
-      "path": "call/test-cmd-call.mh",
-      "isPinned": false
-    },
-    {
-      "kind": "item",
-      "path": "call/test-py-call.mh",
-      "isPinned": false
-    },
-    {
-      "kind": "item",
-      "path": "get-env/ps1-mhgetenv.mh",
-      "isPinned": false
-    },
-    {
-      "kind": "item",
-      "path": "test-uac.mh",
+      "path": "set-env/ps1-mhsetenv.mh",
       "isPinned": false
     }
   ],
-  "activeTabPath": "test-uac.mh",
-  "previewTabPath": null,
+  "activeTabPath": "set-env/node-mhsetenv.mh",
+  "previewTabPath": "set-env/ps1-mhsetenv.mh",
   "data": {
     "selectedEnvGroupId": "de4f2968-ebec-4456-898b-bad45ad19f8d",
     "envGroups": [

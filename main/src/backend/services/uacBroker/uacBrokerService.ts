@@ -25,6 +25,10 @@ export class UacBrokerService {
     this._disconnectHandler = handler;
   }
 
+  public isRunning(): boolean {
+    return this._connection !== null && this._connection.peer.isConnected();
+  }
+
   public async getUacTerminalRuntimeService(): Promise<RemoteObject<TerminalRuntimeServiceApi>> {
     if (this._terminalRuntimeServicePromise !== null) return this._terminalRuntimeServicePromise;
     await this._ensureInitialized();
@@ -37,6 +41,34 @@ export class UacBrokerService {
   public getExistingUacTerminalRuntimeService(): Promise<RemoteObject<TerminalRuntimeServiceApi>> | null {
     if (!this._peer?.isConnected()) return null;
     return this._terminalRuntimeServicePromise;
+  }
+
+  public async startNativeWorker(pipePath: string, token: string, shouldInitialize: boolean): Promise<{
+    processId: number;
+    exited: Promise<void>;
+  }> {
+    if (shouldInitialize) await this._ensureInitialized();
+    const connection = this._connection;
+    if (connection === null || !connection.peer.isConnected()) throw new Error("UAC Broker connection is not initialized");
+    let exitedProcessId: number | null = null;
+    let reportExit: ((processId: number) => void) | null = null;
+    const processId = await connection.broker.startNativeWorker(pipePath, token, BridgeRouter.returnRemoteObj({
+      onExit(processId: number): void {
+        exitedProcessId = processId;
+        reportExit?.(processId);
+      },
+    }));
+    let unsubscribe = (): void => {};
+    const exited = new Promise<void>((resolve, reject) => {
+      reportExit = (exitedId) => {
+        if (exitedId !== processId) reject(new Error("Native worker exit identity is invalid"));
+        else resolve();
+      };
+      unsubscribe = connection.peer.onDisconnect(() => reject(new Error("UAC Broker connection closed")));
+      if (!connection.peer.isConnected()) reject(new Error("UAC Broker connection closed"));
+      else if (exitedProcessId !== null) reportExit(exitedProcessId);
+    }).finally(() => unsubscribe());
+    return { processId, exited };
   }
 
   public async getFileOccupancyService(): Promise<FileOccupancyService> {

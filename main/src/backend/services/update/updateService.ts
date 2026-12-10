@@ -83,7 +83,6 @@ export class UpdateService implements UpdateServerRpcApi {
     try {
       const version = await this._readVersionFile(this._activeVersionPath);
       const executablePath = path.join(this._versionsDirectoryPath, version.toString(), APPLICATION_EXECUTABLE_NAME);
-      if (!PathUtil.isFile(executablePath)) throw new Error("Updated executable is missing.");
       return executablePath;
     } catch (reason: unknown) {
       const message = reason instanceof Error ? reason.message : String(reason);
@@ -211,6 +210,7 @@ export class UpdateService implements UpdateServerRpcApi {
       path.join("native-tools", "cli-helper", "bin", "magichat-cli.exe"),
       path.join("native-tools", "ddwhouses", "bin", "ddwhouses.exe"),
       path.join("native-tools", "js-launcher", "bin", "js-launcher.exe"),
+      path.join("native-tools", "windows-service", "bin", "windows-service.exe"),
     ];
     for (const relativePath of requiredFiles) {
       if (!PathUtil.isFile(path.join(plan.draftDirectory, relativePath))) {

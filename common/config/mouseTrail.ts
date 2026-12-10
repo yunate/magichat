@@ -54,12 +54,12 @@ export class MouseTrailConfigSerializer extends ISerializer<MouseTrailConfig> {
 
   private static readonly _DEFAULT: MouseTrailConfig = {
     isEnabled: false,
-    shouldForceUac: false,
-    triggerMode: "hold",
+    shouldForceUac: true,
+    triggerMode: "always",
     triggerKey: "ControlLeft",
     color: "#ff6b8e",
     width: 6,
-    duration: 300,
+    duration: 700,
     opacity: 90,
     hasParticles: true,
   };

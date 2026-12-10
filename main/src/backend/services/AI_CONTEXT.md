@@ -1,6 +1,6 @@
 # Services
 
-Backend-process business services. [`tasks/`](tasks/AI_CONTEXT.md) owns the Task Center domain; no service in this directory executes in the Electron UI host.
+Backend-process business services. [`tasks/`](tasks/AI_CONTEXT.md) owns the Task Center domain. Installer commands and packaged first-start preparation also reuse `UacBrokerService` in the Electron host; normal business services execute in Backend.
 
 ## Structure
 
@@ -18,10 +18,11 @@ Backend-process business services. [`tasks/`](tasks/AI_CONTEXT.md) owns the Task
 
 ## Boundaries
 
+- Broker startup first uses `WindowsServiceClient` with a caller-built command line. Before-send connection failure or an explicit process-creation error uses the original UAC launch; cancellation and unknown post-send results propagate without a second launch. The service path validates the random token but requires no expected Broker PID; the UAC path retains PID verification. Service-created Broker connection and initialization have a 30-second deadline after confirmed creation. `UacBrokerService` exposes install/reconfigure/start, start-only, stop and uninstall operations over the existing lifecycle RPC; install already updates the executable path of an existing service and starts it. Update restart preparation only resolves the promoted version's executable path; installation belongs to that version's packaged startup check, not Backend restart preparation.
 - RPC handlers remain thin and delegate domain behavior to services.
 - `UpdateService` directly implements `UpdateServerRpcApi` and uses `UpdateState` from `common/update/updateRpcApi.ts`. Its constructor schedules one automatic call to `start()` when automatic updates are enabled, without retaining or cancelling the timer. `startUpdate()` triggers the existing flow and returns without waiting for completion; `getState()` reads its authoritative state. Manual requests ignore the automatic-update switch; `start()` accepts `NOT_START` or `CHECKED` and does nothing during `UPDATING` or `NEED_RESTART`. Startup delay remains `NOT_START`; execution stays `UPDATING` through temporary cleanup. Successful promotion ends in `NEED_RESTART`; a completed check with no available update ends in `CHECKED`. Logged failures return to `NOT_START` without scheduling retries. The service does not provide cancellation or shutdown disposal.
 - Services obtain paths and persistence primitives from `infra/`.
-- `UpdateService.getRestartExecutablePath()` is available only in `NEED_RESTART`, reads the active version through the existing strict version parser, and requires its executable under the owned version directory. Invalid or missing update data rejects restart without selecting another executable; errors exposed to Window RPC omit local paths.
+- `UpdateService.getRestartExecutablePath()` is available only in `NEED_RESTART`, reads the active version through the existing strict version parser, and derives its executable under the owned version directory without checking executable existence or invoking Broker. Invalid or missing active-version data rejects restart without selecting another executable; errors exposed to Window RPC omit local paths.
 - The elevated runtime, native helper invocation, process inspection, termination, and RPC object registration remain under `main/src/uacBroker/`; services own Backend-side launch, identity verification, pending-operation orchestration, and renderer notifications.
 - Task broadcasts target Backend's `gRendererSessions`, with the existing per-session error isolation. Main's `WindowManager` is not a business dependency.
 - Script execution uses fixed programs and argument arrays without shell command construction.

@@ -87,6 +87,25 @@ std::wstring getParentExecutablePath() {
   return result;
 }
 
+bool isProcessElevated() {
+  HANDLE tokenHandle = nullptr;
+  if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tokenHandle)) {
+    const DWORD errorCode = GetLastError();
+    throw std::runtime_error("Failed to open process token: " + std::to_string(errorCode));
+  }
+  const UniqueHandle token(tokenHandle);
+  TOKEN_ELEVATION elevation{};
+  DWORD returnLength = 0;
+  if (!GetTokenInformation(
+    token.get(), TokenElevation, &elevation, static_cast<DWORD>(sizeof(elevation)),
+    &returnLength
+  )) {
+    const DWORD errorCode = GetLastError();
+    throw std::runtime_error("Failed to query process elevation: " + std::to_string(errorCode));
+  }
+  return elevation.TokenIsElevated != 0;
+}
+
 DWORD launch(const std::wstring& executablePath, const std::wstring& parameters) {
   std::wstring commandLine = quoteWindowsArgument(executablePath) + L" " + parameters;
   STARTUPINFOW startupInfo{};
@@ -158,7 +177,7 @@ int wmain(int argumentCount, wchar_t* arguments[]) {
     }
     const std::wstring executablePath = getParentExecutablePath();
     DWORD processId = 0;
-    if (runasValue == L"true") {
+    if (runasValue == L"true" && !isProcessElevated()) {
       processId = runas(
         createElevatedArguments(executablePath, argumentCount, arguments)
       );

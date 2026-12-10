@@ -1,5 +1,6 @@
 param(
-  [string] $ManifestPath = (Join-Path $PSScriptRoot "native-projects.json")
+  [string] $ManifestPath = (Join-Path $PSScriptRoot "native-projects.json"),
+  [string] $CheckProject = ""
 )
 
 Set-StrictMode -Version Latest
@@ -112,7 +113,15 @@ try {
     throw "Native project manifest is invalid."
   }
 
-  foreach ($project in $manifest.projects) {
+  $projects = @($manifest.projects)
+  if ($CheckProject -ne "") {
+    $projects = @($projects | Where-Object { $_.name -eq $CheckProject })
+    if ($projects.Count -ne 1) {
+      throw "Native project was not found or is duplicated: $CheckProject"
+    }
+  }
+
+  foreach ($project in $projects) {
     if ([string]::IsNullOrWhiteSpace([string] $project.name)) {
       throw "Native project name must not be blank."
     }
@@ -128,6 +137,14 @@ try {
     $isCurrent = $targetExists `
       -and $sourceHash -eq [string] $project.sourceHash `
       -and $targetHash -eq [string] $project.targetHash
+    if ($CheckProject -ne "") {
+      if ($isCurrent) {
+        Write-Host "[native] $($project.name) is current."
+        exit 0
+      }
+      Write-Host "[native] $($project.name) requires a build."
+      exit 2
+    }
     if ($isCurrent) {
       Write-Host "[native] $($project.name) is current; skipping."
       continue

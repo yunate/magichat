@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-setlocal
+setlocal DisableDelayedExpansion
 
 set "ROOT=%~dp0"
 set "DEBUG=false"
@@ -21,7 +21,9 @@ call "%ROOT%scripts\ensure-node.bat" || exit /b 1
 
 cd /d "%ROOT%"
 call npm install --prefer-offline --no-audit --no-fund || exit /b 1
+call "%ROOT%scripts\debug-service.bat" stop || exit /b 1
 call npm run build:start || exit /b 1
+call "%ROOT%scripts\debug-service.bat" prepare || exit /b 1
 
 set "NODE_OPTIONS=--enable-source-maps"
 if "%DEBUG%"=="true" (

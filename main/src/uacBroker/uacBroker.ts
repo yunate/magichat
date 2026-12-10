@@ -2,6 +2,7 @@ import type { Socket } from "node:net";
 import { spawn, type ChildProcess } from "node:child_process";
 import { applicationPathsOptionsSerializer, type ApplicationPathsOptions } from "../../../common/applicationPaths";
 import type { TerminalRuntimeServiceApi } from "../../../common/terminal";
+import { ValidateUtils } from "../../../common/validator";
 import { BridgePeer } from "../../../common/ipc_bridge/peer";
 import { PipeBridgeSocket } from "../../../common/ipc_bridge/pipeBridgeSocket";
 import { BridgeRouter } from "../../../common/ipc_bridge/rpc";
@@ -15,6 +16,8 @@ import { FileOccupancyUacRpcObject } from "./fileOccupancy/fileOccupancyUacRpcOb
 import { gApplicationPaths } from "../infra/applicationPaths";
 import { gPtyFactory } from "../backend/services/terminal/ptyFactory";
 import { gTerminalRuntimeService } from "../backend/services/terminal/terminalRuntimeService";
+import { ProcessExitMonitor } from "./processExitMonitor";
+import { WindowsServiceService } from "./windowsService/windowsServiceService";
 
 export class UacBroker implements UacBrokerServerRpcApi {
   public constructor(
@@ -25,10 +28,15 @@ export class UacBroker implements UacBrokerServerRpcApi {
   ) {
     this._mainProcessId = mainProcessId;
     this._token = token;
+    this._mainProcessMonitor = new ProcessExitMonitor(mainProcessId);
+    void this._mainProcessMonitor.waitForExit().then((hasExited) => {
+      if (hasExited) process.exit(0);
+    }).catch((error: unknown) => {
+      console.error("UAC Broker process monitor failed.", error);
+      process.exit(1);
+    });
     this._bridgeSocket = new PipeBridgeSocket(socket);
     this._peer.setSocket(this._bridgeSocket, "main");
-    this._peer.onConnect(() => this._startMainProcessMonitor());
-    this._peer.onDisconnect(() => this._dispose());
     this._fileOccupancyRpcObject = new FileOccupancyUacRpcObject(
       this._peer,
       nativeToolsPath,
@@ -90,6 +98,7 @@ export class UacBroker implements UacBrokerServerRpcApi {
   public async shutdown(): Promise<void> {
     if (this._nativeWorker !== null) throw new Error("Native worker must exit before shutting down UAC Broker");
     await gPtyFactory.dispose();
+    await this._mainProcessMonitor.dispose();
     setImmediate(() => {
       void this._peer.close().catch((error: unknown): void => {
         this._handleConnectionError(error instanceof Error ? error : new Error(String(error)));
@@ -97,25 +106,21 @@ export class UacBroker implements UacBrokerServerRpcApi {
     });
   }
 
-  private static _isProcessRunning(processId: number): boolean {
-    try {
-      process.kill(processId, 0);
-      return true;
-    } catch {
-      return false;
-    }
+  public installWindowsService(applicationDirectory: string, allowEveryoneToController = false): Promise<void> {
+    ValidateUtils.ensureBoolean(allowEveryoneToController, "Service control permission option must be a boolean.");
+    return this._windowsService.install(applicationDirectory, allowEveryoneToController);
   }
 
-  private _startMainProcessMonitor(): void {
-    this._mainProcessMonitor = setInterval(() => {
-      if (!UacBroker._isProcessRunning(this._mainProcessId)) void this._peer.close();
-    }, 1000);
-    this._mainProcessMonitor.unref();
+  public startWindowsService(): Promise<void> {
+    return this._windowsService.start();
   }
 
-  private _dispose(): void {
-    if (this._mainProcessMonitor !== null) clearInterval(this._mainProcessMonitor);
-    this._mainProcessMonitor = null;
+  public stopWindowsService(): Promise<void> {
+    return this._windowsService.stop();
+  }
+
+  public uninstallWindowsService(): Promise<void> {
+    return this._windowsService.uninstall();
   }
 
   private _handleConnectionError(error: Error): void {
@@ -124,10 +129,11 @@ export class UacBroker implements UacBrokerServerRpcApi {
   }
 
   private readonly _peer = new BridgePeer();
+  private readonly _windowsService = new WindowsServiceService();
   private readonly _bridgeSocket: PipeBridgeSocket;
   private readonly _fileOccupancyRpcObject: FileOccupancyUacRpcObject;
   private readonly _mainProcessId: number;
   private readonly _token: string;
+  private readonly _mainProcessMonitor: ProcessExitMonitor;
   private _nativeWorker: ChildProcess | null = null;
-  private _mainProcessMonitor: NodeJS.Timeout | null = null;
 }

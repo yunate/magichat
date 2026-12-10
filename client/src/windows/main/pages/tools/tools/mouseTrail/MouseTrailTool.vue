@@ -6,7 +6,7 @@ import type { PopupToastHandle } from "../../../../../../components/popupToast";
 import { gMainApplication } from "../../../../main";
 
 const config = reactive(mouseTrailConfigSerializer.getDefault());
-const { isEnabled, shouldForceUac, triggerMode, triggerKey, color, width, duration, opacity, hasParticles } = toRefs(config);
+const { isEnabled, triggerMode, triggerKey, color, width, duration, opacity, hasParticles } = toRefs(config);
 const isLoading = ref(true);
 const hasLoaded = ref(false);
 const errorMessage = ref("");
@@ -22,7 +22,7 @@ onUnmounted(() => {
   if (saveTimer !== null) window.clearTimeout(saveTimer);
 });
 
-watch([isEnabled, shouldForceUac, triggerMode, triggerKey, color, hasParticles], onConfigChange, { flush: "sync" });
+watch([isEnabled, triggerMode, triggerKey, color, hasParticles], onConfigChange, { flush: "sync" });
 watch([width, duration, opacity], onRangeChange, { flush: "sync" });
 
 const triggerKeyLabel = computed(() => triggerKey.value
@@ -101,11 +101,6 @@ function onTriggerKeyDown(event: KeyboardEvent): void {
     <p v-if="isLoading" class="mouse-trail__status" role="status">Loading settings...</p>
     <p v-if="errorMessage" class="mouse-trail__status mouse-trail__status--error" role="alert">{{ errorMessage }}</p>
 
-    <label class="mouse-trail__row mouse-trail__launch">
-      <span>Force UAC</span>
-      <input v-model="shouldForceUac" type="checkbox" aria-label="Force UAC" :disabled="!canEdit" />
-    </label>
-
     <fieldset class="mouse-trail__settings" :disabled="!isEnabled || !canEdit">
       <legend>Trigger</legend>
       <div class="mouse-trail__modes" role="radiogroup" aria-label="Trigger mode">
@@ -183,7 +178,6 @@ function onTriggerKeyDown(event: KeyboardEvent): void {
 }
 
 .mouse-trail__header,
-.mouse-trail__launch,
 .mouse-trail__settings {
   width: 100%;
   max-width: 640px;

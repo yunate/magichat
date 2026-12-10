@@ -47,7 +47,7 @@ export class Logger {
     this._installConsoleBridge();
     try {
       await fs.mkdir(gApplicationPaths.logDirectoryPath, { recursive: true });
-      const timestamp = new Date().toISOString()
+      const timestamp = this._formatTimestamp(new Date())
         .slice(0, 19)
         .replace("T", "-")
         .replaceAll(":", "-");
@@ -66,11 +66,26 @@ export class Logger {
     this._restoreConsole();
   }
 
+  private _formatTimestamp(date: Date): string {
+    const year = String(date.getFullYear()).padStart(4, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    const hours = String(date.getHours()).padStart(2, "0");
+    const minutes = String(date.getMinutes()).padStart(2, "0");
+    const seconds = String(date.getSeconds()).padStart(2, "0");
+    const milliseconds = String(date.getMilliseconds()).padStart(3, "0");
+    const offsetMinutes = -date.getTimezoneOffset();
+    const offsetSign = offsetMinutes >= 0 ? "+" : "-";
+    const offsetHours = String(Math.floor(Math.abs(offsetMinutes) / 60)).padStart(2, "0");
+    const offsetRemainder = String(Math.abs(offsetMinutes) % 60).padStart(2, "0");
+    return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}.${milliseconds}${offsetSign}${offsetHours}:${offsetRemainder}`;
+  }
+
   private _enqueue(level: LogLevel, scope: string, message: string): void {
     const logFilePath = this._logFilePath;
     if (!this._isFileEnabled || logFilePath === null) return;
     const sanitizedMessage = message.replaceAll("\r", "\\r").replaceAll("\n", "\\n");
-    const line = `${new Date().toISOString()} ${level.padEnd(5)} [${scope}] ${sanitizedMessage}\n`;
+    const line = `${this._formatTimestamp(new Date())} ${level.padEnd(5)} [${scope}] ${sanitizedMessage}\n`;
     this._writeQueue = this._writeQueue.then(async () => {
       try {
         await fs.appendFile(logFilePath, line, "utf8");

@@ -7,6 +7,7 @@ module.exports = async function afterPack(context) {
     path.join(context.appOutDir, "native-tools", "native-worker", "bin", "native-worker.exe"),
     path.join(context.appOutDir, "native-tools", "cli-helper", "bin", "magichat-cli.exe"),
     path.join(context.appOutDir, "native-tools", "js-launcher", "bin", "js-launcher.exe"),
+    path.join(context.appOutDir, "native-tools", "windows-service", "bin", "windows-service.exe"),
     path.join(context.packager.projectDir, "native-tools", "launcher", "bin", "launcher.exe"),
   ];
   for (const executable of executables) await context.packager.signIf(executable);

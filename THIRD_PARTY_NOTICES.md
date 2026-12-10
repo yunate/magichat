@@ -38,6 +38,13 @@ cover renderer dependencies, fonts, and other redistributed assets. Upstream
 binaries must not be re-signed as MagicHat-owned software without approval
 under the applicable signing policy.
 
+## Koffi
+
+- Source: https://github.com/Koromix/koffi.
+- Bundled version: 3.5.0, including `@koromix/koffi-win32-x64`.
+- License: MIT. The upstream notice is distributed at
+	`resources/uac-broker/node_modules/koffi/LICENSE.txt`.
+
 ## Monaco Editor
 
 Copyright (c) 2016 - present Microsoft Corporation

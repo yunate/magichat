@@ -1,127 +1,152 @@
 !include "${PROJECT_DIR}\build\generated-version.nsh"
+!include "${PROJECT_DIR}\build\installerCommands.nsh"
 
-!macro stopPackagedMagicHat
-  Push $R9
-  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "& { $$root = [IO.Path]::Combine($$env:LOCALAPPDATA, 'MagicHat\version\'); $$processes = @(Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$root, [StringComparison]::OrdinalIgnoreCase) -and [IO.Path]::GetFileName($$_.ExecutablePath) -ieq 'MagicHat.exe' }); if ($$processes.Count -gt 0) { Stop-Process -Id $$processes.ProcessId -Force -ErrorAction SilentlyContinue; Wait-Process -Id $$processes.ProcessId -Timeout 10 -ErrorAction SilentlyContinue } }"`
-  Pop $R9
-  Pop $R9
+Var magicHatRoot
+Var versionDirectory
+
+!ifndef BUILD_UNINSTALLER
+  Var magicHatFailureTitle
+  Var magicHatFailureSubtitle
+!endif
+
+!macro customHeader
+  ShowInstDetails show
+  ShowUninstDetails show
+
+  !ifndef BUILD_UNINSTALLER
+    Function magicHatInstallPageLeave
+      IfAbort 0 magicHatInstallPageLeaveDone
+      ${If} $LANGUAGE == ${LANG_SIMPCHINESE}
+        StrCpy $magicHatFailureTitle "安装失败"
+        StrCpy $magicHatFailureSubtitle "安装未完成. 请查看下方错误详情."
+      ${Else}
+        StrCpy $magicHatFailureTitle "Installation failed"
+        StrCpy $magicHatFailureSubtitle "Setup did not complete. Review the error details below."
+      ${EndIf}
+      SetDetailsView show
+      ShowWindow $mui.InstFilesPage.ProgressBar ${SW_HIDE}
+      GetDlgItem $R0 $HWNDPARENT 2
+      SendMessage $R0 ${WM_SETTEXT} 0 "STR:$(^CloseBtn)"
+      magicHatInstallPageLeaveDone:
+    FunctionEnd
+  !endif
 !macroend
 
-!macro customInstall
-  SetShellVarContext current
-  Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
-  ${If} ${FileExists} "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
-    Abort "Failed to remove the unused installer cache."
+!macro customInit
+  ${If} $perMachineInstallationFolder != ""
+    StrCpy $INSTDIR $perMachineInstallationFolder
   ${EndIf}
-  RMDir "$LOCALAPPDATA\magichat-updater"
+!macroend
 
-  StrCpy $R0 "$LOCALAPPDATA\MagicHat"
-  StrCpy $R1 "$R0\tmp\draft\${MAGICHAT_VERSION}"
-  StrCpy $R2 "$R0\version\${MAGICHAT_VERSION}"
+!macro customCheckAppRunning
+  # cleanup must run after pre-uninstall, not during electron-builder's early checks.
+!macroend
 
-  DetailPrint "Stopping MagicHat."
-  !insertmacro stopPackagedMagicHat
-  RMDir /r "$R1"
-  RMDir /r "$R2"
-  IfFileExists "$R1\." 0 +2
-    Abort "Failed to remove the previous MagicHat ${MAGICHAT_VERSION} draft."
-  IfFileExists "$R2\." 0 +2
-    Abort "Failed to remove the previous MagicHat ${MAGICHAT_VERSION} installation."
+!macro extractAndMoveFiles
+  # 设置释放文件路径到对应 version 下
+  RMDir /r "$versionDirectory"
+  IfFileExists "$versionDirectory\." 0 +2
+    Abort "Failed to remove the previous version installation."
+  Push $INSTDIR
+  StrCpy $INSTDIR "$versionDirectory"
+  SetOutPath "$INSTDIR"
+  !insertmacro extractEmbeddedAppPackage
+  Pop $INSTDIR
 
-  RMDir /r "$APPDATA\magichat\data\themes\white"
-  SetOutPath "$APPDATA\magichat\data\themes"
-  File /r /x "dark" /x "mainTheme.css" /x "theme.ts" "${PROJECT_DIR}\client\src\windows\main\themes\*.*"
+  # 释放 `auncher.exe` 和 `卸载文件` 到安装目录下
+  SetOutPath "$INSTDIR"
+  File "/oname=${UNINSTALL_FILENAME}" "${UNINSTALLER_OUT_FILE}"
+  File /oname=launcher.exe "${PROJECT_DIR}\native-tools\launcher\bin\launcher.exe"
 
-  File /oname=$PLUGINSDIR\launcher.exe "${PROJECT_DIR}\native-tools\launcher\bin\launcher.exe"
-  ClearErrors
-  CopyFiles /SILENT "$INSTDIR\${UNINSTALL_FILENAME}" "$PLUGINSDIR\${UNINSTALL_FILENAME}"
-  ${If} ${Errors}
-    Abort "Failed to preserve the MagicHat uninstaller."
-  ${EndIf}
-  Delete "$INSTDIR\${UNINSTALL_FILENAME}"
-  Delete "$INSTDIR\uninstallerIcon.ico"
-  ${If} ${FileExists} "$INSTDIR\${UNINSTALL_FILENAME}"
-    Abort "Failed to separate the MagicHat uninstaller from the application files."
-  ${EndIf}
-
-  CreateDirectory "$R0\version"
+  # 重置文件权限
   SetOutPath "$TEMP"
-  ClearErrors
-  Rename "$INSTDIR" "$R2"
-  ${If} ${Errors}
-    Abort "Failed to move MagicHat ${MAGICHAT_VERSION} into its version directory."
-  ${EndIf}
-  nsExec::ExecToLog `"$SYSDIR\icacls.exe" "$R2" /reset /T /Q`
+  nsExec::ExecToLog `"$SYSDIR\icacls.exe" "$versionDirectory" /reset /T /Q`
   Pop $R3
   ${If} $R3 != 0
-    Abort "Failed to reset MagicHat ${MAGICHAT_VERSION} file permissions."
-  ${EndIf}
-  ${IfNot} ${FileExists} "$R2\MagicHat.exe"
-    Abort "MagicHat ${MAGICHAT_VERSION} has no application executable."
+    Abort "Failed to reset MagicHat file permissions."
   ${EndIf}
 
-  DetailPrint "Activating MagicHat ${MAGICHAT_VERSION}."
-  ClearErrors
-  FileOpen $R3 "$R0\active-version.tmp" w
-  ${If} ${Errors}
-    Abort "Failed to open the MagicHat active-version temporary file."
-  ${EndIf}
-  FileWrite $R3 "${MAGICHAT_VERSION}"
-  ${If} ${Errors}
-    FileClose $R3
-    Abort "Failed to write the MagicHat active-version temporary file."
-  ${EndIf}
-  System::Call "kernel32::FlushFileBuffers(p R3) i .R4"
-  FileClose $R3
-  ${If} $R4 == 0
-    Abort "Failed to flush the MagicHat active-version temporary file."
-  ${EndIf}
-  System::Call 'kernel32::MoveFileExW(w "$R0\active-version.tmp", w "$R0\active-version", i 9) i .R4'
-  ${If} $R4 == 0
-    Abort "Failed to replace the MagicHat active-version file."
-  ${EndIf}
+  # 移动 theme 文件
+  SetShellVarContext current
+  SetOutPath "$APPDATA\magichat\data\themes"
+  File /r /x "dark" /x "mainTheme.css" /x "theme.ts" "${PROJECT_DIR}\client\src\windows\main\themes\*.*"
+!macroend
 
-  ${If} ${FileExists} "$INSTDIR\*.*"
-    Abort "Failed to clear the MagicHat launcher directory."
-  ${EndIf}
-  CreateDirectory "$INSTDIR"
-  CopyFiles /SILENT "$PLUGINSDIR\launcher.exe" "$INSTDIR\launcher.exe"
-  CopyFiles /SILENT "$PLUGINSDIR\${UNINSTALL_FILENAME}" "$INSTDIR\${UNINSTALL_FILENAME}"
-  ${IfNot} ${FileExists} "$INSTDIR\launcher.exe"
-    Abort "Failed to install the MagicHat launcher."
-  ${EndIf}
-  ${IfNot} ${FileExists} "$INSTDIR\${UNINSTALL_FILENAME}"
-    Abort "Failed to install the MagicHat uninstaller."
-  ${EndIf}
-
+!macro installMagicHat
+  # 设置一些变量
+  SetShellVarContext current
+  StrCpy $magicHatRoot "$LOCALAPPDATA\MagicHat"
+  StrCpy $versionDirectory "$magicHatRoot\version\${MAGICHAT_VERSION}"
   StrCpy $appExe "$INSTDIR\launcher.exe"
   StrCpy $launchLink "$appExe"
-  !ifndef DO_NOT_CREATE_START_MENU_SHORTCUT
-    Delete "$newStartMenuLink"
-    !insertmacro createMenuDirectory
-    CreateShortCut "$newStartMenuLink" "$appExe" "" "$appExe" 0 "" "" "${APP_DESCRIPTION}"
-    WinShell::SetLnkAUMI "$newStartMenuLink" "${APP_ID}"
-    StrCpy $launchLink "$newStartMenuLink"
-  !endif
-  !ifndef DO_NOT_CREATE_DESKTOP_SHORTCUT
-    ${IfNot} ${isNoDesktopShortcut}
-      Delete "$newDesktopLink"
-      CreateShortCut "$newDesktopLink" "$appExe" "" "$appExe" 0 "" "" "${APP_DESCRIPTION}"
-      WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"
-    ${EndIf}
-  !endif
+
+  # runCleanup 来停止主程序和卸载服务等等
+  DetailPrint "stop main process and service..."
+  !insertmacro runCleanup
+
+  # 释放文件
+  DetailPrint "extracting files..."
+  !insertmacro extractAndMoveFiles
+
+  # 写入安装目录和快捷方式信息, 注册 Windows 已安装应用条目及卸载命令
+  DetailPrint "Writing registry info..."
+  SetShellVarContext all
+  !insertmacro setLinkVars
+  !insertmacro registryAddInstallInfo
+
+  # 创建快捷方式
+  DetailPrint "Writing shortcuts..."
+  Var /GLOBAL keepShortcuts
+  StrCpy $keepShortcuts "false"
+  SetOutPath "$INSTDIR"
+  !insertmacro addStartMenuLink $keepShortcuts
+  !insertmacro addDesktopLink $keepShortcuts
+
+  # 调用 --post-install
+  DetailPrint "Running --post-install..."
+  !insertmacro runInstaller "--post-install" "$versionDirectory" "--write-version"
+  SetShellVarContext all
+
+  ${If} ${isForceRun}
+  ${AndIf} ${Silent}
+    HideWindow
+    !insertmacro StartApp
+  ${EndIf}
 !macroend
 
 !macro customUnInstall
-  ${IfNot} ${isUpdated}
-    SetShellVarContext current
-    DetailPrint "Stopping MagicHat."
-    !insertmacro stopPackagedMagicHat
-    RMDir /r /REBOOTOK "$LOCALAPPDATA\MagicHat\tmp"
-    RMDir /r /REBOOTOK "$LOCALAPPDATA\MagicHat\version"
-    Delete /REBOOTOK "$LOCALAPPDATA\MagicHat\active-version"
-    RMDir /REBOOTOK "$LOCALAPPDATA\MagicHat"
-    # Keep delayed deletions, but do not ask the user to restart immediately.
-    SetRebootFlag false
+  SetShellVarContext current
+  StrCpy $magicHatRoot "$LOCALAPPDATA\MagicHat"
+
+  # 调用 --pre-uninstall
+  DetailPrint "Running --pre-uninstall..."
+  FileOpen $R3 "$magicHatRoot\active-version" r
+  ${If} ${Errors}
+    DetailPrint "Cannot read the active version. Continuing with cleanup."
+  ${Else}
+    FileRead $R3 $R4
+    FileClose $R3
+    ${If} ${Errors}
+    ${OrIf} $R4 == ""
+      DetailPrint "Cannot resolve the active version. Continuing with cleanup."
+    ${Else}
+      StrCpy $versionDirectory "$magicHatRoot\version\$R4"
+      !insertmacro runInstaller "--pre-uninstall" "$versionDirectory" ""
+    ${EndIf}
   ${EndIf}
+
+  # 执行 runCleanup
+  DetailPrint "Stopping main process and service..."
+  ClearErrors
+  !insertmacro runCleanup
+
+  # 移除一些文件
+  DetailPrint "Removing MagicHat version files..."
+  SetOutPath "$TEMP"
+  RMDir /r /REBOOTOK "$magicHatRoot\tmp"
+  RMDir /r /REBOOTOK "$magicHatRoot\version"
+  Delete /REBOOTOK "$magicHatRoot\active-version"
+  RMDir /REBOOTOK "$magicHatRoot"
+  SetRebootFlag false
+  SetShellVarContext all
 !macroend

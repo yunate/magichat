@@ -10,7 +10,7 @@ await rm(outputRoot, { recursive: true, force: true });
 
 const sharedOptions = {
   bundle: true,
-  external: ["electron", "node-pty"],
+  external: ["electron", "node-pty", "koffi"],
   format: "cjs",
   logLevel: "info",
   minify: false,

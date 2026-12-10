@@ -14,6 +14,7 @@ import type {
 import { gApplicationPaths } from "../../../infra/applicationPaths";
 import { FileOccupancyService } from "../fileOccupancy/fileOccupancyService";
 import { createUacBrokerServerRpcObject } from "./remote_rpc_objects/uacBroker";
+import { WindowsServiceClient, WindowsServiceLaunchError } from "./windowsServiceClient";
 
 type UacBrokerConnection = Readonly<{
   broker: RemoteObject<UacBrokerServerRpcApi>;
@@ -23,6 +24,34 @@ type UacBrokerConnection = Readonly<{
 export class UacBrokerService {
   public onDisconnect(handler: () => void): void {
     this._disconnectHandler = handler;
+  }
+
+  public async installWindowsService(applicationDirectory: string, allowEveryoneToController = false): Promise<void> {
+    await this._ensureInitialized();
+    const connection = this._connection;
+    if (connection === null) throw new Error("UAC Broker connection is not initialized");
+    await connection.broker.installWindowsService(applicationDirectory, allowEveryoneToController);
+  }
+
+  public async startWindowsService(): Promise<void> {
+    await this._ensureInitialized();
+    const connection = this._connection;
+    if (connection === null) throw new Error("UAC Broker connection is not initialized");
+    await connection.broker.startWindowsService();
+  }
+
+  public async stopWindowsService(): Promise<void> {
+    await this._ensureInitialized();
+    const connection = this._connection;
+    if (connection === null) throw new Error("UAC Broker connection is not initialized");
+    await connection.broker.stopWindowsService();
+  }
+
+  public async uninstallWindowsService(): Promise<void> {
+    await this._ensureInitialized();
+    const connection = this._connection;
+    if (connection === null) throw new Error("UAC Broker connection is not initialized");
+    await connection.broker.uninstallWindowsService();
   }
 
   public isRunning(): boolean {
@@ -111,11 +140,16 @@ export class UacBrokerService {
       const token = randomUUID().replaceAll("-", "");
       const server = net.createServer();
       const initializationAbortController = new AbortController();
+      let serviceStartupTimeout: NodeJS.Timeout | null = null;
       this._initializationAbortController = initializationAbortController;
       try {
         const socketPromise = this._listenForBroker(server, pipeName, initializationAbortController.signal);
         const [brokerProcessId, socket] = await Promise.all([
-          this._launchBroker(pipeName, token, initializationAbortController.signal),
+          this._launchBroker(pipeName, token, initializationAbortController.signal, () => {
+            serviceStartupTimeout = setTimeout(() => initializationAbortController.abort(
+              new Error("Service-created UAC Broker did not become ready in time; no second launch was attempted."),
+            ), 30_000);
+          }),
           socketPromise,
         ]);
         initializationAbortController.signal.throwIfAborted();
@@ -139,7 +173,7 @@ export class UacBrokerService {
         await broker.init(gApplicationPaths.getOptions());
         const readyInfo: unknown = await broker.getReadyInfo();
         UacBrokerService._validateReadyInfo(readyInfo);
-        if (readyInfo.processId !== brokerProcessId) {
+        if (brokerProcessId !== null && readyInfo.processId !== brokerProcessId) {
           throw new Error("UAC Broker process identity is invalid");
         }
         if (readyInfo.token !== token) {
@@ -157,6 +191,7 @@ export class UacBrokerService {
         this._resetConnection(this._peer);
         throw error;
       } finally {
+        if (serviceStartupTimeout !== null) clearTimeout(serviceStartupTimeout);
         if (this._initializationAbortController === initializationAbortController) {
           this._initializationAbortController = null;
         }
@@ -171,7 +206,40 @@ export class UacBrokerService {
     }
   }
 
-  private _launchBroker(pipeName: string, token: string, signal: AbortSignal): Promise<number> {
+  private static _quoteWindowsArgument(argument: string): string {
+    return `"${argument.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1")}"`;
+  }
+
+  private async _launchBroker(
+    pipeName: string,
+    token: string,
+    signal: AbortSignal,
+    onServiceStarted: () => void,
+  ): Promise<number | null> {
+    const commandLine = [
+      gApplicationPaths.jsLauncherExecutablePath,
+      "--elevated",
+      process.execPath,
+      gApplicationPaths.uacBrokerEntryPath,
+      "true",
+      "--pipe-name", pipeName,
+      "--main-pid", process.pid.toString(),
+      "--token", token,
+      "--native-tools-path", gApplicationPaths.nativeToolsDirectoryPath,
+    ].map(UacBrokerService._quoteWindowsArgument).join(" ");
+    try {
+      await this._windowsServiceClient.launch(commandLine, true, signal);
+    } catch (error) {
+      if (signal.aborted || !(error instanceof WindowsServiceLaunchError) || !error.canFallback) throw error;
+      console.warn("Service broker launch failed. Requesting UAC elevation.", error.message);
+      return this._launchBrokerWithUac(pipeName, token, signal);
+    }
+    signal.throwIfAborted();
+    onServiceStarted();
+    return null;
+  }
+
+  private _launchBrokerWithUac(pipeName: string, token: string, signal: AbortSignal): Promise<number> {
     return new Promise((resolve, reject) => {
       const child = spawn(gApplicationPaths.jsLauncherExecutablePath, [
         gApplicationPaths.uacBrokerEntryPath,
@@ -230,7 +298,9 @@ export class UacBrokerService {
         reject(new Error(`Failed to create UAC Broker pipe: ${error.message}`));
       };
       const onAbort = (): void => {
-        reject(new Error("UAC Broker startup canceled because the application is shutting down"));
+        reject(signal.reason instanceof Error
+          ? signal.reason
+          : new Error("UAC Broker startup canceled because the application is shutting down"));
       };
       server.once("error", onError);
       signal.addEventListener("abort", onAbort, { once: true });
@@ -286,6 +356,7 @@ export class UacBrokerService {
   }
 
   private static readonly _MAX_LAUNCH_OUTPUT_LENGTH = 4096;
+  private readonly _windowsServiceClient = new WindowsServiceClient();
   private _peer: BridgePeer | null = null;
   private _connection: UacBrokerConnection | null = null;
   private _initializationPromise: Promise<UacBrokerConnection> | null = null;

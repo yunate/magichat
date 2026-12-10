@@ -11,8 +11,8 @@
                                         ],
                          "buildScript":  "native-worker/src/build-native.bat",
                          "targetExecutable":  "native-worker/bin/native-worker.exe",
-                         "sourceHash":  "4c7c6b12baeeff6210d1cef081e35ffeed8817e4ea2498dc0af9dc524f152ee4",
-                         "targetHash":  "85b91bcd9d526393013878b4bf64075612eb8f91be03bec332a251c2a9259d1c"
+                         "sourceHash":  "7b1fad95b0c39b1422aa4ce75bb7c2ab101e50db573be1f9f2c63f59c319fddb",
+                         "targetHash":  "2a4e2b1a72d745aa2b2df768642742710b2b9d0d6e80ff03c71e87bc166d0a6e"
                      },
                      {
                          "name":  "cli-helper",
@@ -24,7 +24,7 @@
                          "buildScript":  "cli-helper/src/build-native.bat",
                          "targetExecutable":  "cli-helper/bin/magichat-cli.exe",
                          "sourceHash":  "37e8233f18117443b60ccb7debe54bce05e886e756b572b3704234ec8e8e745a",
-                         "targetHash":  "fee81d013361c3ff0f0f2e8a894223c70ca2b44053557de35e3dddcdb548bb3c"
+                         "targetHash":  "f172d7049b0a4fcdbc289a7ff2cc14f547aceca845c9aec5a3d0e565c15520ae"
                      },
                      {
                          "name":  "js-launcher",
@@ -35,8 +35,19 @@
                                         ],
                          "buildScript":  "js-launcher/src/build-native.bat",
                          "targetExecutable":  "js-launcher/bin/js-launcher.exe",
-                         "sourceHash":  "282755fcb1ef67ea1389404582946bf11bfd1dc5bf436e3845779e3eb6af1882",
-                         "targetHash":  "badf5423074864f248d7217bdf22bbf82c75d1754185711b50ded51eb815d9e1"
+                         "sourceHash":  "271e4b02044142f7a0f1d0534de5e682046be6aa50101833d6cd9c15a891b7cb",
+                         "targetHash":  "90e33512e50cf8e41941b0d78002fbc6a22d386cc472d3537e3218bb48e2380b"
+                     },
+                     {
+                         "name":  "windows-service",
+                         "inputPaths":  [
+                                            "windows-service/src",
+                                            "common/include/windowsHandle.h"
+                                        ],
+                         "buildScript":  "windows-service/src/build-native.bat",
+                         "targetExecutable":  "windows-service/bin/windows-service.exe",
+                         "sourceHash":  "574f1a64e59d7718aa4be544875bb58f833762448bcff4838f90c127b40262f0",
+                         "targetHash":  "62fc86b4ea01b81426cfc6b0a2c358024ba719b6a20debc4de67109f93412de8"
                      },
                      {
                          "name":  "launcher",
@@ -50,7 +61,7 @@
                          "buildScript":  "launcher/src/build-native.bat",
                          "targetExecutable":  "launcher/bin/launcher.exe",
                          "sourceHash":  "a004ae5e998f2fea160dc61e889dc5e718015a45ba8e4bbe800317e885ed7074",
-                         "targetHash":  "4209bd0764365be3a3047150ad272f9b0d40b61a83c8c62d3bef4dfbbf1b3833"
+                         "targetHash":  "6cefafbc8b622c7d155ddacf25c8df8f41d3fb80d2dfa2b8702d10434e420647"
                      }
                  ]
 }

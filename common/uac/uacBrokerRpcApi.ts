@@ -16,5 +16,9 @@ export interface UacBrokerServerRpcApi {
   setTerminalInitialPath(initialPath: string): void;
   getUacTerminalRuntimeService(): TerminalRuntimeServiceApi;
   startNativeWorker(pipePath: string, token: string, events: NativeWorkerEventsClientRpcApi): Promise<number>;
+  installWindowsService(applicationDirectory: string, allowEveryoneToController?: boolean): Promise<void>;
+  startWindowsService(): Promise<void>;
+  stopWindowsService(): Promise<void>;
+  uninstallWindowsService(): Promise<void>;
   shutdown(): Promise<void>;
 }

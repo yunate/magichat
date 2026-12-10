@@ -79,6 +79,14 @@ export class ApplicationPaths {
     return path.join(this.nativeToolsDirectoryPath, "js-launcher", "bin", "js-launcher.exe");
   }
 
+  public get windowsServiceName(): string {
+    return this.isPackaged ? "magichat" : "magichat-debug";
+  }
+
+  public get windowsServicePipePath(): string {
+    return `\\\\.\\pipe\\${this.windowsServiceName}`;
+  }
+
   public get nativeWorkerExecutablePath(): string {
     return path.join(this.nativeToolsDirectoryPath, "native-worker", "bin", "native-worker.exe");
   }

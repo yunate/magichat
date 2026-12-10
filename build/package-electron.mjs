@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "electron-builder";
+import { createInstallerScript } from "./create-installer-script.mjs";
 
 const rootDirectory = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const appVersion = fs.readFileSync(path.join(rootDirectory, "VERSION"), "utf8").trim();
@@ -12,6 +13,11 @@ if (versionMatch === null) {
 const packageVersion = versionMatch.slice(1, 4).join(".");
 const buildNumber = versionMatch[4];
 const generatedVersionIncludePath = path.join(rootDirectory, "build", "generated-version.nsh");
+const generatedNsisDirectory = path.join(rootDirectory, "build", "generated-nsis");
+const generatedInstallSectionPath = path.join(generatedNsisDirectory, "installSection.nsh");
+const generatedInstallUtilitiesPath = path.join(generatedNsisDirectory, "installUtil.nsh");
+const generatedMultiUserPath = path.join(generatedNsisDirectory, "multiUser.nsh");
+const generatedAssistedInstallerPath = path.join(generatedNsisDirectory, "assistedInstaller.nsh");
 const generatedZipName = `MagicHat Setup ${appVersion}.zip`;
 const generatedZipPath = path.join(rootDirectory, "dist-release", generatedZipName);
 const updateZipName = `MagicHat-${appVersion}-win-x64.zip`;
@@ -41,13 +47,18 @@ if (certificateArgument !== undefined) {
   }
 }
 
-fs.writeFileSync(
-  generatedVersionIncludePath,
-  `!define MAGICHAT_VERSION "${appVersion}"\n`,
-  "utf8",
-);
-
 try {
+  const { templateDirectory, installSection, multiUserInclude, assistedInstallerInclude } = createInstallerScript();
+  fs.mkdirSync(generatedNsisDirectory, { recursive: true });
+  fs.writeFileSync(generatedInstallSectionPath, installSection, "utf8");
+  fs.writeFileSync(generatedInstallUtilitiesPath, "", "utf8");
+  fs.writeFileSync(generatedMultiUserPath, multiUserInclude, "utf8");
+  fs.writeFileSync(generatedAssistedInstallerPath, assistedInstallerInclude, "utf8");
+  fs.writeFileSync(
+    generatedVersionIncludePath,
+    `!define MAGICHAT_VERSION "${appVersion}"\n!addincludedir "${templateDirectory}"\n!cd "${generatedNsisDirectory}"\n`,
+    "utf8",
+  );
   fs.rmSync(updateZipPath, { force: true });
   await build({
     publish: "never",
@@ -71,4 +82,8 @@ try {
   fs.renameSync(generatedZipPath, updateZipPath);
 } finally {
   fs.rmSync(generatedVersionIncludePath, { force: true });
+  fs.rmSync(generatedInstallSectionPath, { force: true });
+  fs.rmSync(generatedInstallUtilitiesPath, { force: true });
+  fs.rmSync(generatedMultiUserPath, { force: true });
+  fs.rmSync(generatedAssistedInstallerPath, { force: true });
 }

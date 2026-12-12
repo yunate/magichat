@@ -1,7 +1,9 @@
 import type { Socket } from "node:net";
 import { spawn, type ChildProcess } from "node:child_process";
+import path from "node:path";
 import { applicationPathsOptionsSerializer, type ApplicationPathsOptions } from "../../../common/applicationPaths";
 import type { TerminalRuntimeServiceApi } from "../../../common/terminal";
+import type { FileServerRpcApi } from "../../../common/file/fileRpcApi";
 import { ValidateUtils } from "../../../common/validator";
 import { BridgePeer } from "../../../common/ipc_bridge/peer";
 import { PipeBridgeSocket } from "../../../common/ipc_bridge/pipeBridgeSocket";
@@ -18,6 +20,7 @@ import { gPtyFactory } from "../backend/services/terminal/ptyFactory";
 import { gTerminalRuntimeService } from "../backend/services/terminal/terminalRuntimeService";
 import { ProcessExitMonitor } from "./processExitMonitor";
 import { WindowsServiceService } from "./windowsService/windowsServiceService";
+import { FileService } from "./fileService";
 
 export class UacBroker implements UacBrokerServerRpcApi {
   public constructor(
@@ -25,9 +28,11 @@ export class UacBroker implements UacBrokerServerRpcApi {
     mainProcessId: number,
     token: string,
     nativeToolsPath: string,
+    needsServiceRepair = false,
   ) {
     this._mainProcessId = mainProcessId;
     this._token = token;
+    this._needsServiceRepair = needsServiceRepair;
     this._mainProcessMonitor = new ProcessExitMonitor(mainProcessId);
     void this._mainProcessMonitor.waitForExit().then((hasExited) => {
       if (hasExited) process.exit(0);
@@ -53,6 +58,13 @@ export class UacBroker implements UacBrokerServerRpcApi {
   public init(options: ApplicationPathsOptions): void {
     applicationPathsOptionsSerializer.validate(options);
     gApplicationPaths.init(options);
+    if (this._needsServiceRepair && gApplicationPaths.isPackaged) {
+      this._needsServiceRepair = false;
+      this._serviceRepairTimer = setTimeout(() => {
+        this._serviceRepairTimer = null;
+        void this._repairWindowsService();
+      }, 1000);
+    }
   }
 
   public setTerminalInitialPath(initialPath: string): void {
@@ -61,6 +73,10 @@ export class UacBroker implements UacBrokerServerRpcApi {
 
   public getUacTerminalRuntimeService(): TerminalRuntimeServiceApi {
     return BridgeRouter.returnRemoteObj(gTerminalRuntimeService);
+  }
+
+  public getFileService(): FileServerRpcApi {
+    return BridgeRouter.returnRemoteObj(this._fileService);
   }
 
   public async startNativeWorker(pipePath: string, token: string, events: NativeWorkerEventsClientRpcApi): Promise<number> {
@@ -97,6 +113,10 @@ export class UacBroker implements UacBrokerServerRpcApi {
 
   public async shutdown(): Promise<void> {
     if (this._nativeWorker !== null) throw new Error("Native worker must exit before shutting down UAC Broker");
+    if (this._serviceRepairTimer !== null) {
+      clearTimeout(this._serviceRepairTimer);
+      this._serviceRepairTimer = null;
+    }
     await gPtyFactory.dispose();
     await this._mainProcessMonitor.dispose();
     setImmediate(() => {
@@ -123,6 +143,14 @@ export class UacBroker implements UacBrokerServerRpcApi {
     return this._windowsService.uninstall();
   }
 
+  private async _repairWindowsService(): Promise<void> {
+    try {
+      await this._windowsService.install(path.dirname(gApplicationPaths.getOptions().executablePath));
+    } catch (error: unknown) {
+      console.error("UAC Broker service repair failed.", error);
+    }
+  }
+
   private _handleConnectionError(error: Error): void {
     console.error(`UAC Broker connection failed: ${error.message}`);
     process.exitCode = 1;
@@ -130,10 +158,13 @@ export class UacBroker implements UacBrokerServerRpcApi {
 
   private readonly _peer = new BridgePeer();
   private readonly _windowsService = new WindowsServiceService();
+  private readonly _fileService = new FileService();
   private readonly _bridgeSocket: PipeBridgeSocket;
   private readonly _fileOccupancyRpcObject: FileOccupancyUacRpcObject;
   private readonly _mainProcessId: number;
   private readonly _token: string;
   private readonly _mainProcessMonitor: ProcessExitMonitor;
   private _nativeWorker: ChildProcess | null = null;
+  private _needsServiceRepair: boolean;
+  private _serviceRepairTimer: NodeJS.Timeout | null = null;
 }

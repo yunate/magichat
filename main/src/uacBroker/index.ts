@@ -6,10 +6,12 @@ type BrokerArguments = Readonly<{
   mainProcessId: number;
   token: string;
   nativeToolsPath: string;
+  needsServiceRepair: boolean;
 }>;
 
 function parseArguments(arguments_: readonly string[]): BrokerArguments {
-  if (arguments_.length !== 8
+  if ((arguments_.length !== 8 && arguments_.length !== 9)
+    || (arguments_.length === 9 && arguments_[8] !== "--need-fix-service")
     || arguments_[0] !== "--pipe-name"
     || arguments_[2] !== "--main-pid"
     || arguments_[4] !== "--token"
@@ -30,7 +32,7 @@ function parseArguments(arguments_: readonly string[]): BrokerArguments {
   if (nativeToolsPath.length === 0 || nativeToolsPath.includes("\0")) {
     throw new Error("UAC Broker native tools path is invalid");
   }
-  return { pipeName, mainProcessId, token, nativeToolsPath };
+  return { pipeName, mainProcessId, token, nativeToolsPath, needsServiceRepair: arguments_.length === 9 };
 }
 
 function startBroker(arguments_: BrokerArguments): void {
@@ -40,6 +42,7 @@ function startBroker(arguments_: BrokerArguments): void {
     arguments_.mainProcessId,
     arguments_.token,
     arguments_.nativeToolsPath,
+    arguments_.needsServiceRepair,
   );
 }
 

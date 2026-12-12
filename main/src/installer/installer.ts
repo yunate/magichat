@@ -1,21 +1,34 @@
-import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { ApplicationVersion } from "../backend/services/update/applicationVersion";
 import { gUacBrokerService } from "../backend/services/uacBroker/uacBrokerService";
 import { gApplicationPaths } from "../infra/applicationPaths";
+import { InstallationMoveMap } from "./installationMoveMap";
 
 export class Installer {
-  public async postInstall(applicationDirectory: string, force = false, shouldWriteVersion = false): Promise<void> {
+  public async postInstall(applicationDirectory: string, force = false): Promise<void> {
     if (gApplicationPaths.windowsServiceName !== "magichat") {
       throw new Error("Production installation cannot modify the development service.");
     }
     const markerPath = this._getInstallationMarkerPath(applicationDirectory);
     if (force || !fs.existsSync(markerPath)) {
+      const moveMapPath = path.join(applicationDirectory, InstallationMoveMap.relativePath);
+      if (fs.existsSync(moveMapPath)) {
+        const moveMap = InstallationMoveMap.parse(await fs.promises.readFile(moveMapPath, "utf16le"));
+        const version = (await fs.promises.readFile(gApplicationPaths.buildVersionPath, "utf8")).trim();
+        if (moveMap.version !== version) throw new Error("Installation move map version does not match the application.");
+        if (moveMap.moves.some((move) => move.source === "installer/themes"
+          && path.resolve(move.target).toLowerCase() !== path.resolve(gApplicationPaths.themesDir).toLowerCase())) {
+          throw new Error("Installation themes must target the current user's themes directory.");
+        }
+        const fileService = await gUacBrokerService.getFileService();
+        for (const move of moveMap.moves) {
+          await fileService.rename(path.join(applicationDirectory, move.source), move.target);
+        }
+      }
       await gUacBrokerService.installWindowsService(applicationDirectory);
+      if (fs.existsSync(moveMapPath)) await fs.promises.unlink(moveMapPath);
       await fs.promises.writeFile(markerPath, "");
     }
-    if (shouldWriteVersion) await this._writeActiveVersion();
   }
 
   public async preUninstall(): Promise<void> {}
@@ -31,22 +44,6 @@ export class Installer {
     } catch (error: unknown) {
       console.error(error instanceof Error ? error.message : String(error));
     }
-  }
-
-  private async _writeActiveVersion(): Promise<void> {
-    const version = ApplicationVersion.parse(
-      (await fs.promises.readFile(gApplicationPaths.buildVersionPath, "utf8")).trim(),
-    );
-    const activeVersionPath = path.join(gApplicationPaths.appRoot, "active-version");
-    const temporaryPath = path.join(gApplicationPaths.appRoot, `.active-version.${process.pid}.${randomUUID()}.tmp`);
-    const file = await fs.promises.open(temporaryPath, "wx");
-    try {
-      await file.writeFile(version.toString(), "utf8");
-      await file.sync();
-    } finally {
-      await file.close();
-    }
-    await fs.promises.rename(temporaryPath, activeVersionPath);
   }
 
   private _getInstallationMarkerPath(applicationDirectory: string): string {

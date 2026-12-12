@@ -16,10 +16,8 @@ if (!versionPattern.test(appVersion)) {
 
 const installerName = `MagicHat Setup ${appVersion}.exe`;
 const installerPath = path.join(rootDirectory, "dist-release", installerName);
-const updateZipName = `MagicHat-${appVersion}-win-x64.zip`;
-const updateZipPath = path.join(rootDirectory, "dist-release", updateZipName);
 
-for (const artifactPath of [installerPath, updateZipPath]) {
+for (const artifactPath of [installerPath]) {
   if (!fs.existsSync(artifactPath) || !fs.statSync(artifactPath).isFile()) {
     throw new Error(`Packaged artifact does not exist: ${artifactPath}`);
   }
@@ -52,8 +50,6 @@ function compareVersions(left, right) {
 }
 
 function getAssetVersion(assetName) {
-  const zipMatch = /^MagicHat-(\d+\.\d+\.\d+\.\d+)-win-x64\.zip$/.exec(assetName);
-  if (zipMatch !== null) return zipMatch[1];
   const installerMatch = /^MagicHat(?: Setup |\.Setup\.)(\d+\.\d+\.\d+\.\d+)\.exe$/.exec(assetName);
   return installerMatch?.[1] ?? null;
 }
@@ -132,7 +128,6 @@ function createLatestRelease(targetCommitish) {
     "create",
     releaseTag,
     installerPath,
-    updateZipPath,
     "--repo",
     repository,
     "--target",
@@ -153,7 +148,7 @@ const latestRelease = releases.find((release) => release.tag_name === releaseTag
 if (latestRelease === undefined) {
   createLatestRelease("main");
   deleteOldReleasesAndTags(releases);
-  console.log(`Published ${installerName} and ${updateZipName}.`);
+  console.log(`Published ${installerName}.`);
   process.exit(0);
 }
 
@@ -166,13 +161,12 @@ if (compareVersions(appVersion, previousVersion) < 0) {
   throw new Error(`VERSION ${appVersion} is older than published version ${previousVersion}.`);
 }
 
-console.log(`Publishing ${installerName} and ${updateZipName} to ${repository} release ${releaseTag}.`);
+console.log(`Publishing ${installerName} to ${repository} release ${releaseTag}.`);
 runGitHubCli([
   "release",
   "upload",
   releaseTag,
   installerPath,
-  updateZipPath,
   "--repo",
   repository,
   "--clobber",
@@ -191,4 +185,4 @@ runGitHubCli([
 ]);
 deleteForeignAssets(releaseTag, latestRelease.assets, appVersion);
 deleteOldReleasesAndTags(releases);
-console.log(`Published ${installerName} and ${updateZipName}.`);
+console.log(`Published ${installerName}.`);

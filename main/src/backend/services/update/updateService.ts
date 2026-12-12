@@ -1,11 +1,9 @@
 import { net } from "electron";
-import { randomUUID } from "node:crypto";
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import originalFs from "node:original-fs";
 import path from "node:path";
-import { Writable } from "node:stream";
-import { pipeline } from "node:stream/promises";
-import StreamZip from "node-stream-zip";
+import { promisify } from "node:util";
 import {
   MAX_UPDATE_CHECK_DELAY_SECONDS,
   MIN_UPDATE_CHECK_DELAY_SECONDS,
@@ -19,18 +17,14 @@ import { gConfigManager } from "../../infra/configManager";
 import { ScopeLogger } from "../../../infra/logger";
 import { PathUtil } from "../../../utils/pathUtil";
 import { ApplicationVersion } from "./applicationVersion";
-import { gBackendPlatform } from "../../platform";
+import { Downloader } from "./downloader";
+import { InstallationMoveMap } from "../../../installer/installationMoveMap";
 
-if (!("setFs" in StreamZip) || typeof StreamZip.setFs !== "function") {
-  throw new Error("node-stream-zip does not support filesystem injection.");
-}
-StreamZip.setFs(originalFs);
-
+const execFileAsync = promisify(execFile);
 const RELEASE_API_URL = "https://api.github.com/repos/ddmagichat/magichat-release/releases/tags/latest";
 const RELEASE_DOWNLOAD_URL_PREFIX = "https://github.com/ddmagichat/magichat-release/releases/download/latest/";
-const ASSET_NAME_PATTERN = /MagicHat-(\d+\.\d+\.\d+\.\d+)-win-x64\.zip/;
+const ASSET_NAME_PATTERN = /^MagicHat(?: Setup |\.Setup\.)(\d+\.\d+\.\d+\.\d+)\.exe$/;
 const APPLICATION_EXECUTABLE_NAME = "MagicHat.exe";
-const SHORTCUT_FILE_NAME = "MagicHat.lnk";
 
 function resolveUpdateCheckDelayMs(checkDelaySeconds: UpdateCheckDelaySeconds): number {
   const seconds = checkDelaySeconds === RANDOM_UPDATE_CHECK_DELAY
@@ -46,7 +40,6 @@ type UpdatePlan = {
   name: string;
   version: ApplicationVersion;
   downloadPath: string;
-  draftDirectory: string;
   formalDirectory: string;
 };
 
@@ -111,9 +104,8 @@ export class UpdateService implements UpdateServerRpcApi {
       }
 
       await this._download(plan);
-      await this._unzip(plan);
+      await this._extract(plan);
       await this._verify(plan);
-      await this._promote(plan);
       nextState = UpdateState.NEED_RESTART;
     } catch (error: unknown) {
       const message = error instanceof Error
@@ -129,8 +121,17 @@ export class UpdateService implements UpdateServerRpcApi {
   private async _checkUpdate(): Promise<UpdatePlan | null> {
     using scopeLogger = new ScopeLogger("[update] checkUpdate");
     const currentVersion = await this._readVersionFile(gApplicationPaths.buildVersionPath);
-    const releaseText = await this._fetchRelease();
-    const match = ASSET_NAME_PATTERN.exec(releaseText);
+    const release: unknown = JSON.parse(await this._fetchRelease());
+    if (typeof release !== "object" || release === null || !("assets" in release) || !Array.isArray(release.assets)) {
+      throw new Error("GitHub Release assets are invalid.");
+    }
+    let match: RegExpExecArray | null = null;
+    for (const candidate of release.assets) {
+      const asset: unknown = candidate;
+      if (typeof asset !== "object" || asset === null || !("name" in asset) || typeof asset.name !== "string") continue;
+      match = ASSET_NAME_PATTERN.exec(asset.name);
+      if (match !== null) break;
+    }
     if (match === null) {
       console.log("[update] No update is available, the latest release does not match the expected asset pattern.");
       return null;
@@ -144,58 +145,27 @@ export class UpdateService implements UpdateServerRpcApi {
 
     const versionText = version.toString();
     return {
-      downloadUrl: `${RELEASE_DOWNLOAD_URL_PREFIX}${name}`,
+      downloadUrl: `${RELEASE_DOWNLOAD_URL_PREFIX}${encodeURIComponent(name)}`,
       name,
       version,
       downloadPath: path.join(
         this._downloadsDirectoryPath,
-        `${name}.part`,
+        name,
       ),
-      draftDirectory: path.join(this._draftDirectoryPath, versionText),
       formalDirectory: path.join(this._versionsDirectoryPath, versionText),
     };
   }
 
   private async _download(plan: UpdatePlan): Promise<void> {
     using scopeLogger = new ScopeLogger("[update] download");
-    await fs.mkdir(this._downloadsDirectoryPath, { recursive: true });
-    await originalFs.promises.rm(plan.downloadPath, { force: true });
-    const response = await net.fetch(plan.downloadUrl, {
-      headers: { "User-Agent": "MagicHat-Updater" },
-      redirect: "follow",
-    });
-    if (response.status !== 200) {
-      throw new Error(`Update download failed with status ${response.status}.`);
-    }
-    if (response.body === null) throw new Error("Update download has no response body.");
-    await response.body.pipeTo(Writable.toWeb(
-      originalFs.createWriteStream(plan.downloadPath, { flags: "wx" }),
-    ));
+    await new Downloader().download(plan.downloadUrl, plan.downloadPath);
   }
 
-  private async _unzip(plan: UpdatePlan): Promise<void> {
-    using scopeLogger = new ScopeLogger("[update] unzip");
-    await originalFs.promises.rm(plan.draftDirectory, { force: true, recursive: true });
-    await fs.mkdir(this._draftDirectoryPath, { recursive: true });
-    await fs.mkdir(plan.draftDirectory);
-    const archive = new StreamZip.async({ file: plan.downloadPath });
-    try {
-      const entries = await archive.entries();
-      for (const entry of Object.values(entries)) {
-        const outputPath = path.join(plan.draftDirectory, entry.name);
-        if (entry.isDirectory) {
-          await originalFs.promises.mkdir(outputPath, { recursive: true });
-          continue;
-        }
-        await originalFs.promises.mkdir(path.dirname(outputPath), { recursive: true });
-        await pipeline(
-          await archive.stream(entry),
-          originalFs.createWriteStream(outputPath, { flags: "wx" }),
-        );
-      }
-    } finally {
-      await archive.close();
-    }
+  private async _extract(plan: UpdatePlan): Promise<void> {
+    using scopeLogger = new ScopeLogger("[update] extract");
+    const extraction = execFileAsync(plan.downloadPath, ["/S", "--update"], { windowsHide: true });
+    extraction.child.stdin?.end();
+    await extraction;
   }
 
   private async _verify(plan: UpdatePlan): Promise<void> {
@@ -213,78 +183,27 @@ export class UpdateService implements UpdateServerRpcApi {
       path.join("native-tools", "windows-service", "bin", "windows-service.exe"),
     ];
     for (const relativePath of requiredFiles) {
-      if (!PathUtil.isFile(path.join(plan.draftDirectory, relativePath))) {
+      if (!PathUtil.isFile(path.join(plan.formalDirectory, relativePath))) {
         throw new Error(`Extracted update is missing ${relativePath}.`);
       }
     }
 
     for (const owner of ["backend", "uac-broker"]) {
-      const nativeModules = path.join(plan.draftDirectory, "resources", owner, "node_modules", "node-pty");
+      const nativeModules = path.join(plan.formalDirectory, "resources", owner, "node_modules", "node-pty");
       if (!PathUtil.isDirectory(nativeModules)) {
         throw new Error(`Extracted update is missing ${owner} native modules.`);
       }
     }
-  }
 
-  private async _promote(plan: UpdatePlan): Promise<void> {
-    using scopeLogger = new ScopeLogger("[update] promote");
-    await fs.mkdir(this._versionsDirectoryPath, { recursive: true });
-    await originalFs.promises.rm(plan.formalDirectory, { force: true, recursive: true });
-    await fs.rename(plan.draftDirectory, plan.formalDirectory);
-    await this._writeVersionFileAtomic(this._activeVersionPath, plan.version);
-    await this._updateShortcutIcons(
-      path.join(plan.formalDirectory, APPLICATION_EXECUTABLE_NAME),
-    );
-  }
-
-  private _getShortcutPaths(): string[] {
-    const shortcutPaths = [
-      path.join(gApplicationPaths.desktopDirectory, SHORTCUT_FILE_NAME),
-      path.join(
-        gApplicationPaths.applicationDataDirectory,
-        "Microsoft",
-        "Windows",
-        "Start Menu",
-        "Programs",
-        SHORTCUT_FILE_NAME,
-      ),
-    ];
-    const publicDirectory = process.env.PUBLIC;
-    if (publicDirectory !== undefined && path.isAbsolute(publicDirectory)) {
-      shortcutPaths.push(path.join(publicDirectory, "Desktop", SHORTCUT_FILE_NAME));
-    }
-    const programDataDirectory = process.env.ProgramData;
-    if (programDataDirectory !== undefined && path.isAbsolute(programDataDirectory)) {
-      shortcutPaths.push(path.join(
-        programDataDirectory,
-        "Microsoft",
-        "Windows",
-        "Start Menu",
-        "Programs",
-        SHORTCUT_FILE_NAME,
-      ));
-    }
-    shortcutPaths.push(path.join(
-      gApplicationPaths.applicationDataDirectory,
-      "Microsoft",
-      "Internet Explorer",
-      "Quick Launch",
-      "User Pinned",
-      "TaskBar",
-      SHORTCUT_FILE_NAME,
+    const moveMap = InstallationMoveMap.parse(await fs.readFile(
+      path.join(plan.formalDirectory, InstallationMoveMap.relativePath), "utf16le",
     ));
-    return [...new Set(shortcutPaths)];
-  }
-
-  private async _updateShortcutIcons(iconPath: string): Promise<void> {
-    for (const shortcutPath of this._getShortcutPaths()) {
-      if (!PathUtil.isFile(shortcutPath)) continue;
-      try {
-        await (await gBackendPlatform.getRpcObject()).updateShortcutIcon(shortcutPath, iconPath);
-        console.log(`[update] Updated shortcut icon: ${shortcutPath}.`);
-      } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.warn(`[update] Skipped shortcut icon update: ${shortcutPath}. Reason: ${message}`);
+    if (moveMap.version !== plan.version.toString()) throw new Error("Extracted update version does not match the release.");
+    if (moveMap.moves.length !== 3) throw new Error("Extracted update must include all installation file moves.");
+    for (const move of moveMap.moves) {
+      const source = path.join(plan.formalDirectory, move.source);
+      if (move.source === "installer/themes" ? !PathUtil.isDirectory(source) : !PathUtil.isFile(source)) {
+        throw new Error(`Extracted update is missing ${move.source}.`);
       }
     }
   }
@@ -351,30 +270,11 @@ export class UpdateService implements UpdateServerRpcApi {
     return ApplicationVersion.parse(normalized);
   }
 
-  private async _writeVersionFileAtomic(
-    filePath: string,
-    version: ApplicationVersion,
-  ): Promise<void> {
-    const temporaryPath = path.join(
-      path.dirname(filePath),
-      `.${path.basename(filePath)}.${process.pid}.${randomUUID()}.tmp`,
-    );
-    const file = await fs.open(temporaryPath, "wx");
-    try {
-      await file.writeFile(version.toString(), "utf8");
-      await file.sync();
-    } finally {
-      await file.close();
-    }
-    await fs.rename(temporaryPath, filePath);
-  }
-
   private _state = UpdateState.NOT_START;
   private readonly _activeVersionPath = path.join(gApplicationPaths.appRoot, "active-version");
   private readonly _versionsDirectoryPath = path.join(gApplicationPaths.appRoot, "version");
   private readonly _temporaryDirectoryPath = path.join(gApplicationPaths.appRoot, "tmp", "update");
   private readonly _downloadsDirectoryPath = path.join(this._temporaryDirectoryPath, "downloads");
-  private readonly _draftDirectoryPath = path.join(this._temporaryDirectoryPath, "draft");
 }
 
 export const gUpdateService = new UpdateService();

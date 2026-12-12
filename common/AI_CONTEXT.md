@@ -4,6 +4,7 @@ Shared TypeScript imported by Renderer, Main, Backend and Broker. This layer own
 
 ## Modules
 
+- `file/fileRpcApi.ts` defines the Broker-owned `FileServerRpcApi` with only `rename(source, target)` for files and whole directories. It recursively copies with overwrite, merges existing directories while preserving extra target files, and removes the source only after copying succeeds. This supports cross-volume moves without a rename fallback. The existing UAC lifecycle object's `getFileService()` returns it by reference; callers cache the proxy per connection without another registration or transport channel.
 - `windowsService/windowsServiceProtocol.ts` defines the local launch-pipe codec: little-endian `MHSL` magic, uint32 `runas`, uint32 byte length, and a bounded null-terminated UTF-16LE command line. The 8-byte response carries magic and a Win32 error code, not a Broker PID; the client acknowledges it with byte `1`. This Node-only codec is separate from application RPC.
 - `backend/backendRpcApi.ts` defines the PID handshake and Main-only Backend initialization, prepared-restart path and shutdown contracts. Backend hosts all application backend business domains.
 - `platform/platformRpcApi.ts` defines restricted Backend-to-Main resource-reveal and shortcut icon capabilities. Renderer peers cannot create this object.

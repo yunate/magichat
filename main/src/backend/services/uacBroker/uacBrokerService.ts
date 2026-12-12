@@ -7,6 +7,7 @@ import { BridgePeer } from "../../../../../common/ipc_bridge/peer";
 import { PipeBridgeSocket } from "../../../../../common/ipc_bridge/pipeBridgeSocket";
 import { BridgeRouter, type RemoteObject } from "../../../../../common/ipc_bridge/rpc";
 import type { TerminalRuntimeServiceApi } from "../../../../../common/terminal";
+import type { FileServerRpcApi } from "../../../../../common/file/fileRpcApi";
 import type {
   UacBrokerReadyInfo,
   UacBrokerServerRpcApi,
@@ -22,6 +23,14 @@ type UacBrokerConnection = Readonly<{
 }>;
 
 export class UacBrokerService {
+  public async getFileService(): Promise<RemoteObject<FileServerRpcApi>> {
+    await this._ensureInitialized();
+    const connection = this._connection;
+    if (connection === null) throw new Error("UAC Broker connection is not initialized");
+    this._fileServicePromise ??= connection.broker.getFileService();
+    return this._fileServicePromise;
+  }
+
   public onDisconnect(handler: () => void): void {
     this._disconnectHandler = handler;
   }
@@ -252,6 +261,7 @@ export class UacBrokerService {
         token,
         "--native-tools-path",
         gApplicationPaths.nativeToolsDirectoryPath,
+        ...(gApplicationPaths.isPackaged ? ["--need-fix-service"] : []),
       ], {
         signal,
         windowsHide: true,
@@ -320,6 +330,7 @@ export class UacBrokerService {
     this._initializationPromise = null;
     this._fileOccupancyService = null;
     this._terminalRuntimeServicePromise = null;
+    this._fileServicePromise = null;
   }
 
   private static _appendOutput(target: Buffer[], chunk: Buffer): void {
@@ -363,6 +374,7 @@ export class UacBrokerService {
   private _initializationAbortController: AbortController | null = null;
   private _fileOccupancyService: FileOccupancyService | null = null;
   private _terminalRuntimeServicePromise: Promise<RemoteObject<TerminalRuntimeServiceApi>> | null = null;
+  private _fileServicePromise: Promise<RemoteObject<FileServerRpcApi>> | null = null;
   private _terminalInitialPath = DEFAULT_COMMAND_TERMINAL_INITIAL_PATH;
   private _disconnectHandler: (() => void) | null = null;
 }

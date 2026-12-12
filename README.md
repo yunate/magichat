@@ -30,7 +30,7 @@
 
 单个 job 使用 `release` Environment, 分支限制和审批由该环境的设置控制.
 
-发布直接使用同一 job 中 `package.bat` 的输出, 沿用 `publish.bat` 和底层发布脚本. 它会覆盖目标仓库 `latest` 的同名附件, 并在发布成功后删除其他版本的附件, 旧 Release 和 tag. 不希望执行这些清理时不要运行该工作流.
+发布直接使用同一 job 中 `package.bat` 的输出, 由 `publish.bat` 发布 EXE 到 GitHub `ddmagichat/magichat-release` 的 `latest`. 发布时拒绝降版本并覆盖同名附件, 发布成功后删除其他版本附件, 旧 Release 和 tag. 不希望执行上述覆盖和清理时不要运行发布入口.
 
 `publish.bat` 保持原有登录行为, 认证失败时仍可能进入网页登录分支. CI 不适合交互登录, 请在运行前确认发布令牌有效. 不要将令牌写入 YAML, 提交到仓库或发到聊天中.
 
@@ -69,6 +69,8 @@ Windows 下也可以使用 `start.bat` 和 `package.bat`. 两个入口都通过 
 .\package.bat
 .\publish.bat
 ```
+
+本地发布使用 `gh` 的登录状态或 `GH_TOKEN`; `publish.bat login` 用于登录 GitHub. 不要把令牌写入批处理或提交到仓库. 应用内在线更新使用 GitHub.
 
 ## 教程
 

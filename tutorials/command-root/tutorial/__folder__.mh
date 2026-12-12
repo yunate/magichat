@@ -8,8 +8,7 @@
     "get-env"
   ],
   "itemOrder": [
-    "test-uac",
-    "test-cmd-cd"
+    "test-uac"
   ],
   "data": {
     "selectedParamGroupId": "folder",

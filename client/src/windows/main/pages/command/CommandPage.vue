@@ -928,6 +928,7 @@ function errorMessage(reason: unknown): string {
       v-if="treeView !== null"
       :tree-view="treeView"
       :is-tab-multiline="true"
+      :is-pinned-tab-row-enabled="currentConfig.isPinnedTabRowEnabled === true"
       folder-label="Folder"
       item-label="Command"
     >

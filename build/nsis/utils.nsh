@@ -1,5 +1,5 @@
-!ifndef MAGICHAT_INSTALLER_COMMANDS_NSH
-!define MAGICHAT_INSTALLER_COMMANDS_NSH
+!ifndef MAGICHAT_NSIS_UTILS_NSH
+!define MAGICHAT_NSIS_UTILS_NSH
 
 !macro runCleanup
   DetailPrint "Stopping MagicHat and removing its service"

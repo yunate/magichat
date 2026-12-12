@@ -15,6 +15,7 @@ export type CommandRootConfig = {
 
 export type CommandConfig = {
   codeViewPlacement: DefaultCodeViewPlacement;
+  isPinnedTabRowEnabled?: boolean;
   terminalInitialPath: string;
   roots: CommandRootConfig[];
   activeRootKey: string;
@@ -28,19 +29,27 @@ export class CommandConfigSerializer extends ISerializer<CommandConfig> {
   public override fromValue(value: unknown): CommandConfig {
     const normalized = CommandConfigSerializer._addTerminalInitialPathDefault(value);
     this.validate(normalized);
-    return normalized;
+    return {
+      ...normalized,
+      isPinnedTabRowEnabled: normalized.isPinnedTabRowEnabled
+        ?? CommandConfigSerializer._DEFAULT.isPinnedTabRowEnabled,
+    };
   }
 
   public override validate(value: unknown): asserts value is CommandConfig {
     ValidateUtils.ensureRecord(value);
     if (Array.isArray(value)) throw new Error("Command config must be a record");
 
-    const expectedKeys = Object.keys(CommandConfigSerializer._DEFAULT);
+    const expectedKeys = Object.keys(CommandConfigSerializer._DEFAULT)
+      .filter((key) => key !== "isPinnedTabRowEnabled");
     if (!expectedKeys.every((key) => Object.prototype.hasOwnProperty.call(value, key))) {
       throw new Error("Command config is missing required properties");
     }
     if (!isDefaultCodeViewPlacement(value.codeViewPlacement)) {
       throw new Error("Command codeViewPlacement is invalid");
+    }
+    if (value.isPinnedTabRowEnabled !== undefined) {
+      ValidateUtils.ensureBoolean(value.isPinnedTabRowEnabled, "Command isPinnedTabRowEnabled must be a boolean");
     }
     ValidateUtils.ensureNonBlankString(
       value.terminalInitialPath,
@@ -86,8 +95,9 @@ export class CommandConfigSerializer extends ISerializer<CommandConfig> {
     if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
     ValidateUtils.ensureRecord(value);
     const record = value;
-    const expectedKeys = Object.keys(CommandConfigSerializer._DEFAULT);
-    const actualKeys = Object.keys(record);
+    const expectedKeys = Object.keys(CommandConfigSerializer._DEFAULT)
+      .filter((key) => key !== "isPinnedTabRowEnabled");
+    const actualKeys = Object.keys(record).filter((key) => key !== "isPinnedTabRowEnabled");
     if (actualKeys.length !== expectedKeys.length - 1
       || Object.prototype.hasOwnProperty.call(record, "terminalInitialPath")
       || !expectedKeys.every((key) => key === "terminalInitialPath"
@@ -105,6 +115,7 @@ export class CommandConfigSerializer extends ISerializer<CommandConfig> {
 
   private static readonly _DEFAULT: CommandConfig = {
     codeViewPlacement: "left",
+    isPinnedTabRowEnabled: true,
     terminalInitialPath: DEFAULT_COMMAND_TERMINAL_INITIAL_PATH,
     roots: [CommandConfigSerializer._DEFAULT_ROOT],
     activeRootKey: "default",

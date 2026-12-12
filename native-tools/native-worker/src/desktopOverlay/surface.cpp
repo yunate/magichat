@@ -25,24 +25,31 @@ Surface::Surface(int width, int height) : _width(width), _height(height), _dc(Cr
   description.bmiHeader.biCompression = BI_RGB;
   _bitmap.reset(CreateDIBSection(_dc.get(), &description, DIB_RGB_COLORS, &_bits, nullptr, 0));
   requireWindows(_bitmap != nullptr, "Create mouse trail bitmap");
+  clear();
+
+  _graphicsBitmap = std::make_unique<Gdiplus::Bitmap>(width, height, width * 4, PixelFormat32bppPARGB, pixels());
+  requireGraphics(_graphicsBitmap->GetLastStatus());
+  _graphics = std::make_unique<Gdiplus::Graphics>(_graphicsBitmap.get());
+  requireGraphics(_graphics->GetLastStatus());
+  requireGraphics(_graphics->SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias));
   _previous = SelectObject(_dc.get(), _bitmap.get());
   requireWindows(_previous != nullptr && _previous != HGDI_ERROR, "Select mouse trail bitmap");
-  clear();
 }
 
-Surface::~Surface() { SelectObject(_dc.get(), _previous); }
+Surface::~Surface() {
+  _graphics.reset();
+  _graphicsBitmap.reset();
+  SelectObject(_dc.get(), _previous);
+}
 
 void Surface::clear() {
   std::memset(pixels(), 0, static_cast<std::size_t>(width()) * height() * 4);
 }
 
 void Surface::withGraphics(const std::function<void(Gdiplus::Graphics&)>& draw) {
-  Gdiplus::Bitmap bitmap(width(), height(), width() * 4, PixelFormat32bppPARGB, pixels());
-  requireGraphics(bitmap.GetLastStatus());
-  Gdiplus::Graphics graphics(&bitmap);
-  requireGraphics(graphics.GetLastStatus());
-  requireGraphics(graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias));
-  draw(graphics);
+  draw(*_graphics);
+  _graphics->Flush(Gdiplus::FlushIntentionSync);
+  requireGraphics(_graphics->GetLastStatus());
 }
 
 void Surface::updateToWindow(HWND window, const POINT& position, const RECT& dirtyRect) {

@@ -10,7 +10,17 @@
       "kind": "item",
       "id": "35e031f0-a92f-4871-aa83-6d5612f06a7d",
       "path": "get-env/py-mhgetenv.mh",
-      "isPinned": false
+      "isPinned": true
+    },
+    {
+      "kind": "item",
+      "path": "set-env/ps1-mhsetenv.mh",
+      "isPinned": true
+    },
+    {
+      "kind": "item",
+      "path": "set-env/cmd-mhsetenv.mh",
+      "isPinned": true
     },
     {
       "kind": "item",
@@ -19,17 +29,12 @@
     },
     {
       "kind": "item",
-      "path": "set-env/cmd-mhsetenv.mh",
-      "isPinned": false
-    },
-    {
-      "kind": "item",
-      "path": "set-env/ps1-mhsetenv.mh",
+      "path": "test-uac.mh",
       "isPinned": false
     }
   ],
-  "activeTabPath": "set-env/node-mhsetenv.mh",
-  "previewTabPath": "set-env/ps1-mhsetenv.mh",
+  "activeTabPath": "test-uac.mh",
+  "previewTabPath": "test-uac.mh",
   "data": {
     "selectedEnvGroupId": "de4f2968-ebec-4456-898b-bad45ad19f8d",
     "envGroups": [

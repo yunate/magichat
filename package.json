@@ -29,7 +29,7 @@
     "build:cli-native": ".\\native-tools\\cli-helper\\src\\build-native.bat",
     "cli": ".\\native-tools\\cli-helper\\bin\\magichat-cli.exe",
     "package": "npm run build && node build/package-electron.mjs",
-    "publish:github": "node build/publish-github-release.mjs"
+    "publish:release": "node build/publish-github-release.mjs"
   },
   "devDependencies": {
     "electron": "^37.0.0",

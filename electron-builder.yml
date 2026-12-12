@@ -83,9 +83,10 @@ win:
         - x64
   artifactName: "MagicHat Setup ${version}.${ext}"
 nsis:
+  guid: f16ad5ec-7fce-5b82-a2b2-24cd42a1421b
   oneClick: false
   perMachine: true
   differentialPackage: false
   allowToChangeInstallationDirectory: true
   installerIcon: build/installerIcon.ico
-  include: build/installer.nsh
+  include: build/nsis/installerEntry.nsh

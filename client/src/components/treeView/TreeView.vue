@@ -26,12 +26,14 @@ const props = withDefaults(defineProps<{
   folderLabel?: string;
   itemLabel?: string;
   isTabMultiline?: boolean;
+  isPinnedTabRowEnabled?: boolean;
   isFolderTabVisible?: boolean;
   isItemTabVisible?: boolean;
 }>(), {
   folderLabel: "Folder",
   itemLabel: "Item",
   isTabMultiline: false,
+  isPinnedTabRowEnabled: false,
   isFolderTabVisible: true,
   isItemTabVisible: true,
 });
@@ -243,6 +245,7 @@ onUnmounted(() => {
         :workspace-path="treeView.selectedWorkspaceRef.value?.workspacePath ?? null"
         :root-folder="treeView.rootFolder.value"
         :is-multiline="isTabMultiline"
+        :is-pinned-tab-row-enabled="isPinnedTabRowEnabled"
         :is-folder-tab-visible="isFolderTabVisible"
         :is-item-tab-visible="isItemTabVisible"
         :item-label="itemLabel"

@@ -18,6 +18,6 @@ goto publish
 call gh auth login --hostname github.com --web --git-protocol https || exit /b 1
 
 :publish
-call npm run publish:github
+call npm run publish:release
 set "EXIT_CODE=%ERRORLEVEL%"
 endlocal & exit /b %EXIT_CODE%

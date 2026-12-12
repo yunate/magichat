@@ -141,6 +141,14 @@ async function save(): Promise<void> {
     </fieldset>
 
     <fieldset class="command-settings">
+      <legend>Tabs</legend>
+      <label class="command-settings__checkbox">
+        <input v-model="config.isPinnedTabRowEnabled" type="checkbox" :disabled="isLoading" />
+        <span>Pinned tabs on a separate row</span>
+      </label>
+    </fieldset>
+
+    <fieldset class="command-settings">
       <legend>Terminal initial path</legend>
       <label class="command-settings__field">
         <span>Path</span>
@@ -280,6 +288,11 @@ async function save(): Promise<void> {
   color: var(--color-text-muted);
   font-size: 12px;
 }
+
+.command-settings__checkbox { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text); font-size: 13px; cursor: pointer; }
+.command-settings__checkbox input { flex: none; margin: 0; accent-color: var(--color-primary); }
+.command-settings__checkbox:has(input:disabled) { opacity: 0.6; cursor: wait; }
+.command-settings__checkbox input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
 .command-settings__field input {
   width: 100%;

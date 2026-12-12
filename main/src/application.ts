@@ -1,5 +1,5 @@
 import "./infra/initializeApplicationPaths";
-import { app, BrowserWindow, Menu, Tray } from "electron";
+import { app, BrowserWindow, dialog, Menu, Tray } from "electron";
 import type { Event } from "electron";
 import fs from "node:fs";
 import path from "node:path";
@@ -81,18 +81,27 @@ class Application {
     this._tray = tray;
   }
 
-  private async _ensureInstalled(): Promise<void> {
-    if (!gApplicationPaths.isPackaged) return;
-    const applicationDirectory = path.dirname(gApplicationPaths.getOptions().executablePath);
-    const installer = new Installer();
-    await installer.postInstall(applicationDirectory);
+  private async _ensureInstalled(): Promise<boolean> {
+    try {
+      if (!gApplicationPaths.isPackaged) return true;
+      const applicationDirectory = path.dirname(gApplicationPaths.getOptions().executablePath);
+      const installer = new Installer();
+      await installer.postInstall(applicationDirectory);
+      return true;
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`[main] Post-install failed: ${message}`);
+      dialog.showErrorBox("MagicHat installation failed", message);
+      app.exit(1);
+      return false;
+    }
   }
 
   private async _onReady(): Promise<void> {
     await gLogger.start();
     const buildVersion = fs.readFileSync(gApplicationPaths.buildVersionPath, "utf8").trim();
     console.log(`[main] Application started. Version: ${buildVersion}.`);
-    await this._ensureInstalled();
+    if (!await this._ensureInstalled()) return;
     RpcObjectRegistry.register(BridgeRouter.getRouter());
     await gBackendProcess.start();
     await WindowFactory.createWindow();

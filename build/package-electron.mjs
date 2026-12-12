@@ -18,10 +18,6 @@ const generatedInstallSectionPath = path.join(generatedNsisDirectory, "installSe
 const generatedInstallUtilitiesPath = path.join(generatedNsisDirectory, "installUtil.nsh");
 const generatedMultiUserPath = path.join(generatedNsisDirectory, "multiUser.nsh");
 const generatedAssistedInstallerPath = path.join(generatedNsisDirectory, "assistedInstaller.nsh");
-const generatedZipName = `MagicHat Setup ${appVersion}.zip`;
-const generatedZipPath = path.join(rootDirectory, "dist-release", generatedZipName);
-const updateZipName = `MagicHat-${appVersion}-win-x64.zip`;
-const updateZipPath = path.join(rootDirectory, "dist-release", updateZipName);
 const certificateArgument = process.env.MAGICHAT_PACKAGE_CERTIFICATE_PATH;
 const certificatePassword = process.env.MAGICHAT_PACKAGE_CERTIFICATE_PASSWORD;
 
@@ -59,7 +55,6 @@ try {
     `!define MAGICHAT_VERSION "${appVersion}"\n!addincludedir "${templateDirectory}"\n!cd "${generatedNsisDirectory}"\n`,
     "utf8",
   );
-  fs.rmSync(updateZipPath, { force: true });
   await build({
     publish: "never",
     config: {
@@ -71,15 +66,10 @@ try {
         artifactName: `MagicHat Setup ${appVersion}.\${ext}`,
         target: [
           { target: "nsis", arch: ["x64"] },
-          { target: "zip", arch: ["x64"] },
         ],
       },
     },
   });
-  if (!fs.existsSync(generatedZipPath)) {
-    throw new Error(`Packaged update ZIP does not exist: ${generatedZipPath}`);
-  }
-  fs.renameSync(generatedZipPath, updateZipPath);
 } finally {
   fs.rmSync(generatedVersionIncludePath, { force: true });
   fs.rmSync(generatedInstallSectionPath, { force: true });

@@ -7,7 +7,6 @@ const require = createRequire(import.meta.url);
 export function createInstallerScript() {
   const templateDirectory = path.join(path.dirname(require.resolve("app-builder-lib/package.json")), "templates", "nsis");
   const installSection = [
-    `!include "${path.join(templateDirectory, "include", "installer.nsh")}"`,
     "!insertmacro installMagicHat",
     "",
   ].join("\n");

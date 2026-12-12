@@ -234,9 +234,8 @@ export class TreeViewTabsModel {
     const tab = state.tabs[sourceIndex];
     const targetTab = state.tabs[targetIndex];
     if (tab === undefined || targetTab === undefined) throw new Error("TreeView reorder tab is missing");
-    if (tab.isPinned !== targetTab.isPinned) {
-      throw new Error("TreeView tabs cannot be reordered across the pinned boundary");
-    }
+    tab.isPinned = targetTab.isPinned;
+    if (tab.isPinned) this._clearPreviewTab(state, tab.path);
     state.tabs.splice(sourceIndex, 1);
     const adjustedTarget = state.tabs.findIndex((candidate) => candidate.path === params.targetPath);
     state.tabs.splice(adjustedTarget + (params.position === "after" ? 1 : 0), 0, tab);

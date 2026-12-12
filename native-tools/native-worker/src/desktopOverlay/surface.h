@@ -2,8 +2,10 @@
 
 #include "windowsResources.h"
 #include <functional>
+#include <memory>
 
 namespace Gdiplus {
+class Bitmap;
 class Graphics;
 }
 
@@ -31,6 +33,8 @@ private:
   void* _bits = nullptr;
   HGDIOBJ _previous = nullptr;
   bool _hasPresented = false;
+  std::unique_ptr<Gdiplus::Bitmap> _graphicsBitmap;
+  std::unique_ptr<Gdiplus::Graphics> _graphics;
 };
 
 }

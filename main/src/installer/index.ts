@@ -1,5 +1,5 @@
 import "../infra/initializeApplicationPaths";
-import { app } from "electron";
+import { app, dialog } from "electron";
 import path from "node:path";
 import { gApplicationPaths } from "../infra/applicationPaths";
 import { Installer } from "./installer";
@@ -9,7 +9,11 @@ class CommandDispatcher {
     try {
       await this._run();
     } catch (error: unknown) {
-      console.error(error instanceof Error ? error.message : String(error));
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(message);
+      if (process.argv.includes("--post-install")) {
+        dialog.showErrorBox("MagicHat installation failed", message);
+      }
       app.exit(1);
       return;
     }
@@ -23,14 +27,11 @@ class CommandDispatcher {
     const installArgumentIndex = installerArguments.indexOf("--post-install");
     if (installArgumentIndex !== -1) {
       const installArguments = installerArguments.slice(installArgumentIndex + 1);
-      if (installArguments.length > 1
-        || (installArguments.length === 1 && installArguments[0] !== "--write-version")) {
-        throw new Error("Post-install only accepts --write-version.");
+      if (installArguments.length !== 0) {
+        throw new Error("Post-install does not accept additional arguments.");
       }
       await installer.postInstall(
         path.dirname(gApplicationPaths.getOptions().executablePath),
-        false,
-        installArguments[0] === "--write-version",
       );
       return;
     }

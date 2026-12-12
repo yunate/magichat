@@ -47,7 +47,8 @@ void DesktopOverlayService::createResources(const desktopOverlay::Config& config
       [this] { fail(); });
     registerWindowClass();
     createOverlayWindow();
-    native::requireWindows(SetTimer(_window.get(), 1, 16, nullptr) != 0, "Start desktop overlay frame timer");
+    native::requireWindows(SetTimer(_window.get(), 1, 10, nullptr) != 0,
+      "Start desktop overlay frame timer");
   } catch (...) {
     releaseResources();
     throw;
@@ -73,6 +74,7 @@ void DesktopOverlayService::createOverlayWindow() {
 }
 
 void DesktopOverlayService::releaseResources() {
+  if (_window != nullptr) KillTimer(_window.get(), 1);
   _input.reset();
   _window.reset();
   _windowClass.reset();
@@ -120,7 +122,7 @@ LRESULT CALLBACK DesktopOverlayService::windowProc(HWND window, UINT message, WP
     return 0;
   }
 
-  if (message == WM_TIMER && service != nullptr) {
+  if (message == WM_TIMER && word == 1 && service != nullptr && service->_renderer != nullptr) {
     try {
       service->draw();
     } catch (...) {

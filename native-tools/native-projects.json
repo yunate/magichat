@@ -11,8 +11,8 @@
                                         ],
                          "buildScript":  "native-worker/src/build-native.bat",
                          "targetExecutable":  "native-worker/bin/native-worker.exe",
-                         "sourceHash":  "7b1fad95b0c39b1422aa4ce75bb7c2ab101e50db573be1f9f2c63f59c319fddb",
-                         "targetHash":  "2a4e2b1a72d745aa2b2df768642742710b2b9d0d6e80ff03c71e87bc166d0a6e"
+                         "sourceHash":  "8b909848be95f541e5ae03d937239f2e7e37502938e1651ea55f0ad8f3d10ca2",
+                         "targetHash":  "42b8e325621ae1fdcd5f435945d12f1e58f30748f72c1f756682c85d39809b39"
                      },
                      {
                          "name":  "cli-helper",
@@ -61,7 +61,7 @@
                          "buildScript":  "launcher/src/build-native.bat",
                          "targetExecutable":  "launcher/bin/launcher.exe",
                          "sourceHash":  "a004ae5e998f2fea160dc61e889dc5e718015a45ba8e4bbe800317e885ed7074",
-                         "targetHash":  "6cefafbc8b622c7d155ddacf25c8df8f41d3fb80d2dfa2b8702d10434e420647"
+                         "targetHash":  "fa76c33f7bc06d80ed433ea28855c348890bd3016b4f0c0ccebcaaf8053a8a15"
                      }
                  ]
 }

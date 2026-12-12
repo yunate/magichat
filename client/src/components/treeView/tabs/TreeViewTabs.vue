@@ -12,9 +12,11 @@ const props = withDefaults(defineProps<{
   activeTabPath: string | null;
   previewTabPath: string | null;
   isMultiline?: boolean;
+  isPinnedTabRowEnabled?: boolean;
   isAddVisible?: boolean;
 }>(), {
   isMultiline: false,
+  isPinnedTabRowEnabled: false,
   isAddVisible: true,
 });
 defineSlots<{
@@ -37,6 +39,16 @@ const draggedTabId = ref<string | null>(null);
 const dropIndicator = ref<TabDropIndicator | null>(null);
 let resizeObserver: ResizeObserver | null = null;
 
+const hasPinnedRow = computed(() => props.isPinnedTabRowEnabled && props.tabs.some((tab) => tab.isPinned));
+const isWrapped = computed(() => props.isMultiline || hasPinnedRow.value);
+const tabRows = computed(() => {
+  if (!hasPinnedRow.value) return [{ key: "all", tabs: props.tabs, isAddVisible: props.isAddVisible }];
+  return [
+    { key: "pinned", tabs: props.tabs.filter((tab) => tab.isPinned), isAddVisible: false },
+    { key: "regular", tabs: props.tabs.filter((tab) => !tab.isPinned), isAddVisible: props.isAddVisible },
+  ].filter((row) => row.tabs.length > 0 || row.isAddVisible);
+});
+
 const scrollbarThumbStyle = computed(() => ({
   width: `${scrollMetrics.value.thumbWidth}px`,
   transform: `translateX(${scrollMetrics.value.thumbOffset}px)`,
@@ -46,7 +58,7 @@ watch(
   () => props.tabs.map((tab) => `${tab.path}:${tab.path}`).join("|"),
   () => void nextTick(updateScrollMetrics),
 );
-watch(() => props.isMultiline, () => void nextTick(updateScrollMetrics));
+watch(isWrapped, () => void nextTick(updateScrollMetrics));
 
 onMounted(() => {
   const viewport = tabsViewport.value;
@@ -66,7 +78,7 @@ onUnmounted(() => {
 
 function updateScrollMetrics(): void {
   const viewport = tabsViewport.value;
-  if (viewport === null || props.isMultiline) {
+  if (viewport === null || isWrapped.value) {
     scrollMetrics.value = { isOverflowing: false, thumbWidth: 0, thumbOffset: 0 };
     return;
   }
@@ -116,7 +128,7 @@ function stopScrollbarDrag(): void {
 
 function onTabsWheel(event: WheelEvent): void {
   const viewport = tabsViewport.value;
-  if (viewport === null || props.isMultiline || viewport.scrollWidth <= viewport.clientWidth) return;
+  if (viewport === null || isWrapped.value || viewport.scrollWidth <= viewport.clientWidth) return;
   const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
   if (delta === 0) return;
   const previousScrollLeft = viewport.scrollLeft;
@@ -130,19 +142,36 @@ function onDragStart(event: DragEvent, tabPath: string): void {
   draggedTabId.value = tabPath;
 }
 
-function onDragOver(event: DragEvent, targetPath: string): void {
-  if (draggedTabId.value === null || draggedTabId.value === targetPath
-    || !(event.currentTarget instanceof HTMLElement)) {
+function onDragOver(event: DragEvent, targetPath: string, position: "before" | "after" = "before"): void {
+  if (draggedTabId.value === null || draggedTabId.value === targetPath) {
     dropIndicator.value = null;
     return;
   }
   event.preventDefault();
-  const bounds = event.currentTarget.getBoundingClientRect();
-  dropIndicator.value = {
-    targetPath,
-    position: event.clientX < bounds.left + bounds.width / 2 ? "before" : "after",
-  };
+  dropIndicator.value = { targetPath, position };
   if (event.dataTransfer !== null) event.dataTransfer.dropEffect = "move";
+}
+
+function onRowDragOver(event: DragEvent): void {
+  if (!(event.currentTarget instanceof HTMLElement)) return;
+  let targetPath: string | undefined;
+  for (const element of event.currentTarget.querySelectorAll<HTMLElement>(".tree-tab")) {
+    const bounds = element.getBoundingClientRect();
+    if (event.clientY >= bounds.top && event.clientY < bounds.bottom && event.clientX >= bounds.right) {
+      targetPath = element.dataset.tabPath;
+    }
+  }
+  if (targetPath === undefined) {
+    dropIndicator.value = null;
+    return;
+  }
+  onDragOver(event, targetPath, "after");
+}
+
+function onTabsDragLeave(event: DragEvent): void {
+  if (event.currentTarget instanceof HTMLElement && event.relatedTarget instanceof Node
+    && event.currentTarget.contains(event.relatedTarget)) return;
+  dropIndicator.value = null;
 }
 
 function stopTabDrag(): void {
@@ -156,23 +185,25 @@ function tabTitle(tab: TreeViewTab): string {
     : basename(tab.path);
 }
 
-function onDrop(event: DragEvent, targetPath: string): void {
+function onDrop(event: DragEvent): void {
   event.preventDefault();
   const draggedPath = event.dataTransfer?.getData("application/x-tree-view-tab");
   const indicator = dropIndicator.value;
   stopTabDrag();
-  if (!draggedPath || draggedPath === targetPath || indicator?.targetPath !== targetPath) return;
-  emit("reorder", draggedPath, targetPath, indicator.position);
+  if (!draggedPath || indicator === null || draggedPath === indicator.targetPath) return;
+  emit("reorder", draggedPath, indicator.targetPath, indicator.position);
 }
 </script>
 
 <template>
   <div class="tree-tabs-shell" :class="{ 'is-dragging-scrollbar': scrollDrag !== null }">
-    <nav ref="tabsViewport" class="tree-tabs" :class="{ 'is-multiline': isMultiline }" aria-label="Open items" @scroll="updateScrollMetrics" @wheel="onTabsWheel">
+    <nav ref="tabsViewport" class="tree-tabs" :class="{ 'is-multiline': isWrapped, 'has-pinned-row': hasPinnedRow }" aria-label="Open items" @scroll="updateScrollMetrics" @wheel="onTabsWheel" @dragover="onRowDragOver" @dragleave="onTabsDragLeave" @drop="onDrop">
+      <div v-for="row in tabRows" :key="row.key" class="tree-tabs__row" :data-tab-row="row.key">
       <div
-        v-for="tab in tabs"
+        v-for="tab in row.tabs"
         :key="tab.path"
         class="tree-tab"
+        :data-tab-path="tab.path"
         :class="{
           'is-active': activeTabPath === tab.path,
           'is-preview': previewTabPath === tab.path,
@@ -181,9 +212,9 @@ function onDrop(event: DragEvent, targetPath: string): void {
         }"
         draggable="true"
         @dragstart="onDragStart($event, tab.path)"
-        @dragover="onDragOver($event, tab.path)"
+        @dragover.stop="onDragOver($event, tab.path)"
         @dragend="stopTabDrag"
-        @drop="onDrop($event, tab.path)"
+        @drop.stop="onDrop"
         @contextmenu.prevent="emit('contextMenu', $event, tab)"
       >
         <button
@@ -217,9 +248,10 @@ function onDrop(event: DragEvent, targetPath: string): void {
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7m0-7-7 7" /></svg>
         </button>
       </div>
-      <button v-if="isAddVisible" type="button" class="tree-tab-add" :class="{ 'is-multiline': isMultiline }" aria-label="New draft" title="New draft" @click="emit('add')">
+      <button v-if="row.isAddVisible" type="button" class="tree-tab-add" :class="{ 'is-multiline': isWrapped }" aria-label="New draft" title="New draft" @click="emit('add')">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg>
       </button>
+      </div>
     </nav>
     <div v-if="scrollMetrics.isOverflowing" class="tree-tabs__scrollbar" aria-hidden="true">
       <div class="tree-tabs__scrollbar-thumb" :style="scrollbarThumbStyle" @pointerdown="startScrollbarDrag"></div>
@@ -237,6 +269,9 @@ function onDrop(event: DragEvent, targetPath: string): void {
 .tree-tabs__scrollbar-thumb:hover { background: color-mix(in srgb, var(--color-text-muted) 52%, transparent); }
 .tree-tabs.is-multiline { max-height: 96px; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
 .tree-tabs.is-multiline::-webkit-scrollbar { display: block; }
+.tree-tabs__row { display: contents; }
+.tree-tabs.has-pinned-row { height: auto; flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+.tree-tabs.has-pinned-row > .tree-tabs__row { min-width: 0; display: flex; flex: none; flex-wrap: wrap; align-items: center; }
 .tree-tab { isolation: isolate; position: relative; width: auto; min-width: 0; max-width: 280px; height: var(--tree-row-height); display: flex; align-items: center; flex: 0 0 auto; color: var(--color-text-muted); background: transparent; white-space: nowrap; cursor: grab; transition: color 0.15s ease, background 0.15s ease; }
 .tree-tab:hover { color: var(--color-text); background: var(--color-surface-hover, color-mix(in srgb, var(--color-surface-raised) 62%, var(--color-surface))); }
 .tree-tab.is-active { color: var(--color-text); background: var(--color-surface-selected); }

@@ -93,7 +93,7 @@ void Render::prepareSurface() {
 }
 
 void Render::draw(HWND window) {
-  if (std::all_of(_drawers.begin(), _drawers.end(), [](const auto& drawer) { return drawer->isEmpty(); })) {
+  if (std::none_of(_drawers.begin(), _drawers.end(), [](const auto& drawer) { return drawer->isDirty(); })) {
     showWindow(window, false);
     return;
   }

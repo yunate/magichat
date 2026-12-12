@@ -1,6 +1,5 @@
 #include "mouseTraceDrawer.h"
 
-#include <gdiplus.h>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -13,12 +12,6 @@ namespace {
 
 void requireGraphics(Gdiplus::Status status) {
   if (status != Gdiplus::Ok) throw std::runtime_error("Mouse trail graphics operation failed.");
-}
-
-Gdiplus::Color color(const MouseTrailConfig& config, double strength) {
-  const auto alpha = static_cast<BYTE>(std::clamp(strength, 0.0, 1.0) * 255.0 * config.opacity / 100.0);
-  return {alpha, static_cast<BYTE>((config.color >> 16) & 0xffu),
-    static_cast<BYTE>((config.color >> 8) & 0xffu), static_cast<BYTE>(config.color & 0xffu)};
 }
 
 template<typename Item>
@@ -43,7 +36,13 @@ bool includeBounds(RECT& contentRect, Surface& surface, float left, float top, f
 }
 }
 
-MouseTraceDrawer::MouseTraceDrawer(const Config& config) { apply(config); }
+MouseTraceDrawer::MouseTraceDrawer(const Config& config) {
+  requireGraphics(_pen.GetLastStatus());
+  requireGraphics(_pen.SetStartCap(Gdiplus::LineCapRound));
+  requireGraphics(_pen.SetEndCap(Gdiplus::LineCapRound));
+  requireGraphics(_brush.GetLastStatus());
+  apply(config);
+}
 
 void MouseTraceDrawer::apply(const Config& config) {
   const auto& mouseTrailConfig = config.mouseTrailConfig;
@@ -52,6 +51,9 @@ void MouseTraceDrawer::apply(const Config& config) {
   auto snapshot = mouseTrailConfig;
   const bool isHeld = key.virtualKey != 0 && (GetAsyncKeyState(static_cast<int>(key.virtualKey)) & 0x8000) != 0;
   _config = std::move(snapshot);
+  _duration = static_cast<double>(_config.duration) / 1000.0;
+  _inverseDuration = 1.0 / _duration;
+  _rgb = _config.color & 0x00ffffffu;
   _key = key;
   _isHeld = isHeld;
   _hasActiveStroke = false;
@@ -95,17 +97,16 @@ void MouseTraceDrawer::onDisplayBoundsChange(const RECT&) {
   _hasActiveStroke = false;
 }
 
-bool MouseTraceDrawer::isEmpty() const {
-  return _points.empty() && _particles.empty();
+bool MouseTraceDrawer::isDirty() const {
+  return !_points.empty() || !_particles.empty();
 }
 
 RECT MouseTraceDrawer::draw(Surface& surface) {
   RECT contentRect{surface.width(), surface.height(), 0, 0};
   surface.withGraphics([&](Gdiplus::Graphics& graphics) {
     const auto now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-    const auto duration = static_cast<double>(_config.duration) / 1000.0;
-    drawPoints(graphics, surface, now, duration, contentRect);
-    drawParticles(graphics, surface, now, duration, contentRect);
+    drawPoints(graphics, surface, now, _duration, contentRect);
+    drawParticles(graphics, surface, now, _duration, contentRect);
   });
   return IsRectEmpty(&contentRect) ? RECT{} : contentRect;
 }
@@ -113,11 +114,13 @@ RECT MouseTraceDrawer::draw(Surface& surface) {
 void MouseTraceDrawer::drawPoints(Gdiplus::Graphics& graphics, Surface& surface,
     double now, double duration, RECT& contentRect) {
   eraseExpired(_points, now, duration);
+  if (_points.empty()) return;
 
   const Point* previous = nullptr;
+  const auto width = static_cast<float>(_config.width);
   for (const auto& point : _points) {
-    const auto life = std::clamp(1.0 - (now - point.time) / duration, 0.0, 1.0);
-    const auto radius = static_cast<float>(_config.width) * static_cast<float>(0.25 + 0.75 * life) * 0.5f;
+    const auto life = std::clamp(1.0 - (now - point.time) * _inverseDuration, 0.0, 1.0);
+    const auto radius = width * static_cast<float>(0.25 + 0.75 * life) * 0.5f;
     const auto margin = radius + 1.0f;
     const auto positionX = point.positionX;
     const auto positionY = point.positionY;
@@ -127,13 +130,12 @@ void MouseTraceDrawer::drawPoints(Gdiplus::Graphics& graphics, Surface& surface,
     if (includeBounds(contentRect, surface, std::min(startX, positionX) - margin, std::min(startY, positionY) - margin,
         std::max(startX, positionX) + margin, std::max(startY, positionY) + margin)) {
       if (isConnected) {
-        Gdiplus::Pen pen(color(_config, life * life), radius * 2.0f);
-        requireGraphics(pen.SetStartCap(Gdiplus::LineCapRound));
-        requireGraphics(pen.SetEndCap(Gdiplus::LineCapRound));
-        requireGraphics(graphics.DrawLine(&pen, startX, startY, positionX, positionY));
+        requireGraphics(_pen.SetColor(color(life * life)));
+        requireGraphics(_pen.SetWidth(radius * 2.0f));
+        requireGraphics(graphics.DrawLine(&_pen, startX, startY, positionX, positionY));
       } else {
-        Gdiplus::SolidBrush brush(color(_config, life * life));
-        requireGraphics(graphics.FillEllipse(&brush, positionX - radius, positionY - radius, radius * 2, radius * 2));
+        requireGraphics(_brush.SetColor(color(life * life)));
+        requireGraphics(graphics.FillEllipse(&_brush, positionX - radius, positionY - radius, radius * 2, radius * 2));
       }
     }
     previous = &point;
@@ -147,19 +149,26 @@ void MouseTraceDrawer::drawParticles(Gdiplus::Graphics& graphics, Surface& surfa
   } else {
     eraseExpired(_particles, now, duration);
   }
+  if (_particles.empty()) return;
 
+  const auto particleWidth = _config.width * 0.2;
   for (const auto& particle : _particles) {
     const auto age = static_cast<float>(now - particle.time);
-    const auto life = std::clamp(1.0 - age / duration, 0.0, 1.0);
-    const auto radius = static_cast<float>(std::max(1.0, _config.width * 0.2 * life));
+    const auto life = std::clamp(1.0 - age * _inverseDuration, 0.0, 1.0);
+    const auto radius = static_cast<float>(std::max(1.0, particleWidth * life));
     const auto positionX = particle.positionX + particle.velocityX * age;
     const auto positionY = particle.positionY + particle.velocityY * age + 24.0f * age * age;
     const auto margin = radius + 1.0f;
     if (includeBounds(contentRect, surface, positionX - margin, positionY - margin, positionX + margin, positionY + margin)) {
-      Gdiplus::SolidBrush brush(color(_config, life * life));
-      requireGraphics(graphics.FillEllipse(&brush, positionX - radius, positionY - radius, radius * 2, radius * 2));
+      requireGraphics(_brush.SetColor(color(life * life)));
+      requireGraphics(graphics.FillEllipse(&_brush, positionX - radius, positionY - radius, radius * 2, radius * 2));
     }
   }
+}
+
+Gdiplus::Color MouseTraceDrawer::color(double strength) const {
+  const auto alpha = static_cast<BYTE>(std::clamp(strength, 0.0, 1.0) * 255.0 * _config.opacity / 100.0);
+  return Gdiplus::Color((static_cast<Gdiplus::ARGB>(alpha) << 24) | _rgb);
 }
 
 float MouseTraceDrawer::randomUnit() {

@@ -38,17 +38,20 @@ type DraftDialogState = {
   isSubmitting: boolean;
 };
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   model: TreeViewTabsModel;
   actions: TreeViewTabActions;
   workspacePath: string | null;
   rootFolder: TreeViewFolder | null;
   isMultiline: boolean;
+  isPinnedTabRowEnabled?: boolean;
   isFolderTabVisible: boolean;
   isItemTabVisible: boolean;
   itemLabel: string;
   contextMenuArea: ContextMenuArea;
-}>();
+}>(), {
+  isPinnedTabRowEnabled: false,
+});
 
 const emit = defineEmits<{
   createWorkspace: [];
@@ -84,6 +87,8 @@ const activeTab = computed(() => {
   const activeTabPath = props.model.activeTab.value?.path;
   return tabs.value.find((tab) => tab.path === activeTabPath) ?? null;
 });
+const isHeaderMultiline = computed(() => props.isMultiline
+  || (props.isPinnedTabRowEnabled && tabs.value.some((tab) => tab.isPinned)));
 const activeTabPageKey = computed(() => {
   const tab = activeTab.value;
   return tab === null ? null : getTabPageKey(tab);
@@ -308,13 +313,14 @@ onUnmounted(() => {
 <template>
   <main class="tree-view__workspace">
     <div class="tree-view__tab-header">
-      <header class="tree-view__tabs" :class="{ 'is-multiline': isMultiline }">
+      <header class="tree-view__tabs" :class="{ 'is-multiline': isHeaderMultiline }">
         <slot name="tabHeaderLeading"></slot>
         <TreeViewTabs
           :tabs="tabs"
           :active-tab-path="activeTab?.path ?? null"
           :preview-tab-path="model.previewTabPath.value"
           :is-multiline="isMultiline"
+          :is-pinned-tab-row-enabled="isPinnedTabRowEnabled"
           :is-add-visible="isItemTabVisible && hasWorkspace"
           @activate="switchTab"
           @promote="promoteTab"

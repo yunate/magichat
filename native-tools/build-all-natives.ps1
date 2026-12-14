@@ -1,6 +1,7 @@
 param(
   [string] $ManifestPath = (Join-Path $PSScriptRoot "native-projects.json"),
-  [string] $CheckProject = ""
+  [string] $CheckProject = "",
+  [string] $BuildProject = ""
 )
 
 Set-StrictMode -Version Latest
@@ -105,6 +106,9 @@ function Save-Manifest {
 }
 
 try {
+  if ($CheckProject -ne "" -and $BuildProject -ne "") {
+    throw "CheckProject and BuildProject cannot be combined."
+  }
   if (-not (Test-Path -LiteralPath $ManifestPath -PathType Leaf)) {
     throw "Native project manifest does not exist: $ManifestPath"
   }
@@ -114,10 +118,11 @@ try {
   }
 
   $projects = @($manifest.projects)
-  if ($CheckProject -ne "") {
-    $projects = @($projects | Where-Object { $_.name -eq $CheckProject })
+  $selectedProject = if ($CheckProject -ne "") { $CheckProject } else { $BuildProject }
+  if ($selectedProject -ne "") {
+    $projects = @($projects | Where-Object { $_.name -eq $selectedProject })
     if ($projects.Count -ne 1) {
-      throw "Native project was not found or is duplicated: $CheckProject"
+      throw "Native project was not found or is duplicated: $selectedProject"
     }
   }
 
@@ -126,14 +131,14 @@ try {
       throw "Native project name must not be blank."
     }
     $buildScript = Resolve-NativePath ([string] $project.buildScript)
-    $targetExecutable = Resolve-NativePath ([string] $project.targetExecutable)
+    $targetPath = Resolve-NativePath ([string] $project.targetPath)
     if (-not (Test-Path -LiteralPath $buildScript -PathType Leaf)) {
       throw "Native build script does not exist: $($project.buildScript)"
     }
 
     $sourceHash = Get-SourceHash $project.inputPaths
-    $targetExists = Test-Path -LiteralPath $targetExecutable -PathType Leaf
-    $targetHash = if ($targetExists) { Get-TargetHash $targetExecutable } else { "" }
+    $targetExists = Test-Path -LiteralPath $targetPath -PathType Leaf
+    $targetHash = if ($targetExists) { Get-TargetHash $targetPath } else { "" }
     $isCurrent = $targetExists `
       -and $sourceHash -eq [string] $project.sourceHash `
       -and $targetHash -eq [string] $project.targetHash
@@ -156,8 +161,8 @@ try {
     if ($LASTEXITCODE -ne 0) {
       throw "Native build failed for $($project.name) with exit code $LASTEXITCODE."
     }
-    if (-not (Test-Path -LiteralPath $targetExecutable -PathType Leaf)) {
-      throw "Native build did not create target: $($project.targetExecutable)"
+    if (-not (Test-Path -LiteralPath $targetPath -PathType Leaf)) {
+      throw "Native build did not create target: $($project.targetPath)"
     }
 
     $completedSourceHash = Get-SourceHash $project.inputPaths
@@ -165,7 +170,7 @@ try {
       throw "Native sources changed while building $($project.name)."
     }
     $project.sourceHash = $completedSourceHash
-    $project.targetHash = Get-TargetHash $targetExecutable
+    $project.targetHash = Get-TargetHash $targetPath
     Save-Manifest $manifest
   }
 } catch {

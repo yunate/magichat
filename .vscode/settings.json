@@ -3,7 +3,8 @@
   "C_Cpp.default.cppStandard": "c++20",
   "C_Cpp.default.intelliSenseMode": "windows-msvc-x64",
   "C_Cpp.default.includePath": [
-    "${workspaceFolder}/native-tools/common/include"
+    "${workspaceFolder}/native-tools/common/include",
+    "${workspaceFolder}/native-tools/vendor/dd/projects"
   ],
   "C_Cpp.default.defines": [
     "UNICODE",

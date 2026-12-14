@@ -15,6 +15,10 @@ claiming eligibility for sponsored code signing.
 - ddbase source: https://github.com/yunate/dd, under `projects/ddbase`.
 - Dependency revision reviewed: `2b98dcb93d8d5db5fd221e8cc059d3b3bb7c5efb`.
 - Bundled executable: `native-tools/ddwhouses/bin/ddwhouses.exe`.
+- MagicHat's self-built native tools also configure ddbase as a shared static
+	dependency, built locally from the pinned `native-tools/vendor/dd` Git
+	submodule. This does not rebuild or establish the provenance of the existing
+	ddwhouses executable, or change either upstream's public license status.
 
 ddwhouses provides the native file-handle enumeration used by File Occupancy.
 Its project imports headers and libraries from the sibling dd repository.

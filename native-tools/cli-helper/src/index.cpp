@@ -4,6 +4,9 @@
 #include "windowsError.h"
 #include "windowsHandle.h"
 
+#include "ddbase/ddexec_guard.hpp"
+#include "ddbase/str/ddstr.h"
+
 #include <cstdint>
 #include <cwchar>
 #include <iostream>
@@ -32,49 +35,6 @@ std::uint32_t checkedUInt32(std::size_t value, const char* description) {
   return static_cast<std::uint32_t>(value);
 }
 
-std::string toUtf8(std::wstring_view value) {
-  if (value.empty()) return {};
-  const int size = WideCharToMultiByte(
-    CP_UTF8,
-    WC_ERR_INVALID_CHARS,
-    value.data(),
-    static_cast<int>(value.size()),
-    nullptr,
-    0,
-    nullptr,
-    nullptr
-  );
-  if (size <= 0) throw std::runtime_error("Failed to encode UTF-8 text");
-  std::string result(static_cast<std::size_t>(size), '\0');
-  if (WideCharToMultiByte(
-    CP_UTF8,
-    WC_ERR_INVALID_CHARS,
-    value.data(),
-    static_cast<int>(value.size()),
-    result.data(),
-    size,
-    nullptr,
-    nullptr
-  ) != size) {
-    throw std::runtime_error("Failed to encode UTF-8 text");
-  }
-  return result;
-}
-
-void validateUtf8(std::string_view value) {
-  if (value.empty()) return;
-  if (MultiByteToWideChar(
-    CP_UTF8,
-    MB_ERR_INVALID_CHARS,
-    value.data(),
-    static_cast<int>(value.size()),
-    nullptr,
-    0
-  ) <= 0) {
-    throw std::runtime_error("CLI Bridge response must be valid UTF-8");
-  }
-}
-
 std::wstring readEnvironment(const wchar_t* key) {
   const DWORD size = GetEnvironmentVariableW(key, nullptr, 0);
   if (size == 0) throw std::runtime_error("MAGICHAT_CLI_PIPE is not configured");
@@ -97,46 +57,32 @@ struct EnvironmentVariable {
   std::wstring value;
 };
 
-class EnvironmentStrings {
-public:
-  EnvironmentStrings() : _data(GetEnvironmentStringsW()) {
-    if (_data == nullptr) throw std::runtime_error("Failed to read CLI environment");
+bool hasCliPrefix(std::wstring_view key) {
+  if (key.size() < CLI_ENVIRONMENT_KEY_PREFIX.size()) return false;
+  return CompareStringOrdinal(
+    key.data(),
+    static_cast<int>(CLI_ENVIRONMENT_KEY_PREFIX.size()),
+    CLI_ENVIRONMENT_KEY_PREFIX.data(),
+    static_cast<int>(CLI_ENVIRONMENT_KEY_PREFIX.size()),
+    TRUE
+  ) == CSTR_EQUAL;
+}
+
+std::vector<EnvironmentVariable> getCliEnvironmentVariables() {
+  LPWCH data = GetEnvironmentStringsW();
+  if (data == nullptr) throw std::runtime_error("Failed to read CLI environment");
+  const dd::ddexec_guard releaseEnvironment([data] { FreeEnvironmentStringsW(data); });
+  std::vector<EnvironmentVariable> result;
+  for (const wchar_t* current = data; *current != L'\0'; current += std::wcslen(current) + 1) {
+    const std::wstring_view entry(current);
+    const std::size_t separator = entry.find(L'=');
+    if (separator == std::wstring_view::npos || separator == 0) continue;
+    const std::wstring_view key = entry.substr(0, separator);
+    if (!hasCliPrefix(key)) continue;
+    result.push_back({ std::wstring(key), std::wstring(entry.substr(separator + 1)) });
   }
-
-  ~EnvironmentStrings() {
-    FreeEnvironmentStringsW(_data);
-  }
-
-  EnvironmentStrings(const EnvironmentStrings&) = delete;
-  EnvironmentStrings& operator=(const EnvironmentStrings&) = delete;
-
-  std::vector<EnvironmentVariable> getCliVariables() const {
-    std::vector<EnvironmentVariable> result;
-    for (const wchar_t* current = _data; *current != L'\0'; current += std::wcslen(current) + 1) {
-      const std::wstring_view entry(current);
-      const std::size_t separator = entry.find(L'=');
-      if (separator == std::wstring_view::npos || separator == 0) continue;
-      const std::wstring_view key = entry.substr(0, separator);
-      if (!hasCliPrefix(key)) continue;
-      result.push_back({ std::wstring(key), std::wstring(entry.substr(separator + 1)) });
-    }
-    return result;
-  }
-
-private:
-  static bool hasCliPrefix(std::wstring_view key) {
-    if (key.size() < CLI_ENVIRONMENT_KEY_PREFIX.size()) return false;
-    return CompareStringOrdinal(
-      key.data(),
-      static_cast<int>(CLI_ENVIRONMENT_KEY_PREFIX.size()),
-      CLI_ENVIRONMENT_KEY_PREFIX.data(),
-      static_cast<int>(CLI_ENVIRONMENT_KEY_PREFIX.size()),
-      TRUE
-    ) == CSTR_EQUAL;
-  }
-
-  LPWCH _data;
-};
+  return result;
+}
 
 class CliProtocol {
 public:
@@ -153,11 +99,11 @@ public:
       "CLI argument count is too large"
     ));
     for (const EnvironmentVariable& variable : environment) {
-      appendString(result, toUtf8(variable.key), "CLI environment key is too large");
-      appendString(result, toUtf8(variable.value), "CLI environment value is too large");
+      appendString(result, variable.key, "CLI environment key is too large");
+      appendString(result, variable.value, "CLI environment value is too large");
     }
     for (int index = 1; index < argumentCount; ++index) {
-      appendString(result, toUtf8(arguments[index]), "CLI argument is too large");
+      appendString(result, arguments[index], "CLI argument is too large");
     }
     return result;
   }
@@ -171,7 +117,10 @@ public:
       data.begin() + static_cast<std::ptrdiff_t>(RESPONSE_HEADER_LENGTH),
       data.end()
     );
-    validateUtf8(message);
+    std::wstring decoded;
+    if (!dd::ddstr::utf8_16(message, decoded)) {
+      throw std::runtime_error("CLI Bridge response must be valid UTF-8");
+    }
     return { data[4] == 1, message };
   }
 
@@ -193,11 +142,15 @@ public:
 private:
   static void appendString(
     std::vector<std::uint8_t>& target,
-    const std::string& value,
+    const std::wstring& value,
     const char* sizeError
   ) {
-    appendUInt32(target, checkedUInt32(value.size(), sizeError));
-    target.insert(target.end(), value.begin(), value.end());
+    std::string encoded;
+    if (!value.empty() && !dd::ddstr::utf16_8(value, encoded)) {
+      throw std::runtime_error("Failed to encode UTF-8 text");
+    }
+    appendUInt32(target, checkedUInt32(encoded.size(), sizeError));
+    target.insert(target.end(), encoded.begin(), encoded.end());
     ensureSize(target.size(), "CLI Bridge request is too large");
   }
 
@@ -352,7 +305,7 @@ public:
       const auto request = CliProtocol::encodeRequest(
         argumentCount,
         arguments,
-        EnvironmentStrings().getCliVariables()
+        getCliEnvironmentVariables()
       );
       const CliResponse response = CliProtocol::decodeResponse(pipe.exchange(request));
       if (!response.successful) throw std::runtime_error(response.message);

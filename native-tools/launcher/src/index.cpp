@@ -1,12 +1,14 @@
-#include "windowsCommandLine.h"
 #include "windowsError.h"
 #include "windowsHandle.h"
 #include "utils/fileSystemUtils.h"
-#include "utils/stringUtils.h"
+
+#include "ddbase/ddcmd_line_utils.h"
+#include "ddbase/ddversion.h"
+#include "ddbase/file/dddir.h"
+#include "ddbase/str/ddstr.h"
 
 #include <shellapi.h>
 
-#include <array>
 #include <charconv>
 #include <cstdint>
 #include <optional>
@@ -17,44 +19,15 @@
 
 namespace {
 
-using magichat::native::quoteWindowsArgument;
 using magichat::native::throwWindowsError;
-using magichat::native::UniqueFindHandle;
 using magichat::native::UniqueHandle;
 using magichat::launcher::utils::getApplicationRoot;
-using magichat::launcher::utils::isDirectory;
-using magichat::launcher::utils::isFile;
-using magichat::launcher::utils::joinPath;
-using magichat::launcher::utils::toWideMessage;
 
 constexpr std::size_t VERSION_COMPONENT_COUNT = 4;
 constexpr DWORD MAX_ACTIVE_VERSION_BYTES = 64;
 constexpr wchar_t ACTIVE_VERSION_FILE_NAME[] = L"active-version";
 constexpr wchar_t VERSION_DIRECTORY_NAME[] = L"version";
 constexpr wchar_t APPLICATION_EXECUTABLE_NAME[] = L"MagicHat.exe";
-
-class LocalArguments {
-public:
-  LocalArguments() : _values(CommandLineToArgvW(GetCommandLineW(), &_count)) {
-    if (_values == nullptr) {
-      throwWindowsError("Failed to parse launcher arguments", GetLastError());
-    }
-  }
-
-  ~LocalArguments() {
-    LocalFree(_values);
-  }
-
-  LocalArguments(const LocalArguments&) = delete;
-  LocalArguments& operator=(const LocalArguments&) = delete;
-
-  int count() const { return _count; }
-  wchar_t* const* values() const { return _values; }
-
-private:
-  int _count = 0;
-  LPWSTR* _values;
-};
 
 class Version {
 public:
@@ -74,7 +47,7 @@ public:
       if (parseResult.ec != std::errc() || parseResult.ptr != endPointer) {
         return std::nullopt;
       }
-      result._components[index] = component;
+      result._components[static_cast<int>(index)] = component;
       offset = end + 1;
     }
     if (offset != text.size() + 1) return std::nullopt;
@@ -105,7 +78,7 @@ public:
   }
 
 private:
-  std::array<std::uint32_t, VERSION_COMPONENT_COUNT> _components{};
+  dd::ddversion _components{0, 0, 0, 0};
   std::string _text;
 };
 
@@ -113,13 +86,13 @@ class Launcher {
 public:
   Launcher()
     : _applicationRoot(getApplicationRoot()),
-      _activeVersionPath(joinPath(_applicationRoot, ACTIVE_VERSION_FILE_NAME)),
-      _versionRoot(joinPath(_applicationRoot, VERSION_DIRECTORY_NAME)) {}
+      _activeVersionPath(dd::ddpath::join(_applicationRoot, ACTIVE_VERSION_FILE_NAME)),
+      _versionRoot(dd::ddpath::join(_applicationRoot, VERSION_DIRECTORY_NAME)) {}
 
-  void run(int argumentCount, wchar_t* const arguments[]) const {
+  void run(const std::vector<std::wstring>& arguments) const {
     Version activeVersion = readActiveVersion();
     std::wstring activeDirectory = getVersionDirectory(activeVersion);
-    if (!isDirectory(activeDirectory)) {
+    if (!dd::dddir::is_dir(activeDirectory)) {
       const std::optional<Version> latestVersion = findLatestVersion();
       if (!latestVersion.has_value()) {
         throw std::runtime_error("No launchable MagicHat version is installed");
@@ -128,10 +101,10 @@ public:
       activeDirectory = getVersionDirectory(activeVersion);
       writeActiveVersion(activeVersion);
     }
-    if (!isFile(joinPath(activeDirectory, APPLICATION_EXECUTABLE_NAME))) {
+    if (!dd::dddir::is_file(dd::ddpath::join(activeDirectory, APPLICATION_EXECUTABLE_NAME))) {
       throw std::runtime_error("The active MagicHat version has no application executable");
     }
-    launchApplication(activeDirectory, argumentCount, arguments);
+    launchApplication(activeDirectory, arguments);
   }
 
 private:
@@ -169,36 +142,26 @@ private:
   }
 
   std::wstring getVersionDirectory(const Version& version) const {
-    return joinPath(_versionRoot, version.wideText());
+    return dd::ddpath::join(_versionRoot, version.wideText());
   }
 
   bool isLaunchableVersion(const Version& version) const {
     const std::wstring directory = getVersionDirectory(version);
-    return isDirectory(directory)
-      && isFile(joinPath(directory, APPLICATION_EXECUTABLE_NAME));
+    return dd::dddir::is_dir(directory)
+      && dd::dddir::is_file(dd::ddpath::join(directory, APPLICATION_EXECUTABLE_NAME));
   }
 
   std::optional<Version> findLatestVersion() const {
-    WIN32_FIND_DATAW entry{};
-    const std::wstring pattern = joinPath(_versionRoot, L"*");
-    const HANDLE rawFindHandle = FindFirstFileW(pattern.c_str(), &entry);
-    if (rawFindHandle == INVALID_HANDLE_VALUE) {
-      const DWORD error = GetLastError();
-      if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) return std::nullopt;
-      throwWindowsError("Failed to enumerate installed versions", error);
-    }
-    const UniqueFindHandle findHandle(rawFindHandle);
     std::optional<Version> latest;
-    do {
-      if ((entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) continue;
-      const std::wstring_view name(entry.cFileName);
-      const std::optional<Version> candidate = Version::parse(name);
-      if (!candidate.has_value() || !isLaunchableVersion(candidate.value())) continue;
-      if (!latest.has_value() || latest.value() < candidate.value()) latest = candidate;
-    } while (FindNextFileW(rawFindHandle, &entry));
-    const DWORD enumerationError = GetLastError();
-    if (enumerationError != ERROR_NO_MORE_FILES) {
-      throwWindowsError("Failed to enumerate installed versions", enumerationError);
+    std::vector<dd::dddir::enum_dir_info> entries;
+    dd::dddir::enum_dir_first_level(_versionRoot, entries);
+    for (const dd::dddir::enum_dir_info& entry : entries) {
+      if (!entry.is_dir) continue;
+      const std::optional<Version> candidate = Version::parse(std::wstring_view(entry.name));
+      if (candidate.has_value() && isLaunchableVersion(candidate.value())
+        && (!latest.has_value() || latest.value() < candidate.value())) {
+        latest = candidate;
+      }
     }
     return latest;
   }
@@ -233,14 +196,13 @@ private:
 
   void launchApplication(
     const std::wstring& versionDirectory,
-    int argumentCount,
-    wchar_t* const arguments[]
+    const std::vector<std::wstring>& arguments
   ) const {
-    const std::wstring executablePath = joinPath(versionDirectory, APPLICATION_EXECUTABLE_NAME);
-    std::wstring commandLine = quoteWindowsArgument(executablePath);
-    for (int index = 1; index < argumentCount; ++index) {
+    const std::wstring executablePath = dd::ddpath::join(versionDirectory, APPLICATION_EXECUTABLE_NAME);
+    std::wstring commandLine = dd::ddcmd_line_utils::quote_arg(executablePath);
+    for (std::size_t index = 1; index < arguments.size(); ++index) {
       commandLine.push_back(L' ');
-      commandLine.append(quoteWindowsArgument(arguments[index]));
+      commandLine.append(dd::ddcmd_line_utils::quote_arg(arguments[index]));
     }
     if (commandLine.size() >= 32'767) {
       throw std::runtime_error("Application command line is too long");
@@ -269,12 +231,18 @@ private:
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   try {
-    const LocalArguments arguments;
+    std::vector<std::wstring> arguments;
+    if (!dd::ddcmd_line_utils::get_cmds(arguments)) {
+      throwWindowsError("Failed to parse launcher arguments", GetLastError());
+    }
     const Launcher launcher;
-    launcher.run(arguments.count(), arguments.values());
+    launcher.run(arguments);
     return 0;
   } catch (const std::exception& error) {
-    const std::wstring message = toWideMessage(error.what());
+    std::wstring message;
+    if (!dd::ddstr::utf8_16(error.what(), message) || message.empty()) {
+      message = L"MagicHat launcher failed";
+    }
     MessageBoxW(nullptr, message.c_str(), L"MagicHat Launcher", MB_OK | MB_ICONERROR);
     return 1;
   }

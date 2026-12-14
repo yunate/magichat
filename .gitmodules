@@ -1,0 +1,4 @@
+[submodule "native-tools/vendor/dd"]
+    path = native-tools/vendor/dd
+    url = https://github.com/yunate/dd.git
+    branch = main

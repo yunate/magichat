@@ -28,19 +28,4 @@ private:
   HANDLE _value;
 };
 
-class UniqueFindHandle {
-public:
-  explicit UniqueFindHandle(HANDLE value) : _value(value) {}
-
-  ~UniqueFindHandle() {
-    if (_value != INVALID_HANDLE_VALUE) FindClose(_value);
-  }
-
-  UniqueFindHandle(const UniqueFindHandle&) = delete;
-  UniqueFindHandle& operator=(const UniqueFindHandle&) = delete;
-
-private:
-  HANDLE _value;
-};
-
 } // namespace magichat::native

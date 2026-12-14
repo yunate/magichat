@@ -9,6 +9,7 @@ native-tools/*/bin/*.exe
 packager-installer/Output/
 data/
 **/.test/
+**/bin/
 *.tsbuildinfo
 *.log
 *.p12

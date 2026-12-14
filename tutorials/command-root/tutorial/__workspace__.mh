@@ -29,12 +29,12 @@
     },
     {
       "kind": "item",
-      "path": "test-uac.mh",
+      "path": "call/test-node-call.mh",
       "isPinned": false
     }
   ],
-  "activeTabPath": "test-uac.mh",
-  "previewTabPath": "test-uac.mh",
+  "activeTabPath": "call/test-node-call.mh",
+  "previewTabPath": null,
   "data": {
     "selectedEnvGroupId": "de4f2968-ebec-4456-898b-bad45ad19f8d",
     "envGroups": [

@@ -30,6 +30,7 @@ if not exist "%MAGICHAT_PACKAGE_CERTIFICATE_PATH%" (
     endlocal & exit /b 1
 )
 
+call "%ROOT%scripts\debug-service.bat" stop || exit /b 1
 call npm run package
 set "EXIT_CODE=%ERRORLEVEL%"
 endlocal & exit /b %EXIT_CODE%

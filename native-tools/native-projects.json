@@ -2,66 +2,107 @@
     "version":  1,
     "projects":  [
                      {
+                         "name":  "ddbase",
+                         "inputPaths":  [
+                                            "vendor/dd/projects/ddbase",
+                                            "vendor/dd/user.props",
+                                            "vendor/build-ddbase.bat",
+                                            "common/setup-msvc.bat"
+                                        ],
+                         "buildScript":  "vendor/build-ddbase.bat",
+                         "targetPath":  "vendor/dd/bin/Release_x64/ddbase.lib",
+                         "sourceHash":  "dbff39c662a8636760055e988c049f411c402bf2e2a7e9d7a542a278f6086657",
+                         "targetHash":  "aeadfe1eabd8ed86f0e4420113f56b980818e4a98044ac91d7f2e47a398f0f08"
+                     },
+                     {
                          "name":  "native-worker",
                          "inputPaths":  [
                                             "native-worker/src",
+                                            "common/setup-msvc.bat",
+                                            "common/prepare-ddbase.bat",
+                                            "vendor/build-ddbase.bat",
+                                            "vendor/dd/user.props",
+                                            "vendor/dd/projects/ddbase",
+                                            "vendor/dd/bin/Release_x64/ddbase.lib",
                                             "common/include/windowsError.h",
                                             "common/include/windowsHandle.h",
                                             "common/include/windowsResources.h"
                                         ],
                          "buildScript":  "native-worker/src/build-native.bat",
-                         "targetExecutable":  "native-worker/bin/native-worker.exe",
-                         "sourceHash":  "8b909848be95f541e5ae03d937239f2e7e37502938e1651ea55f0ad8f3d10ca2",
-                         "targetHash":  "42b8e325621ae1fdcd5f435945d12f1e58f30748f72c1f756682c85d39809b39"
+                         "targetPath":  "native-worker/bin/native-worker.exe",
+                         "sourceHash":  "e26c94785e6c1b6b6fbd4b9cca58fd44fcd19d74e27e5e402e9988af0b4cf63a",
+                         "targetHash":  "132d9186e0719b43fb38a596e21d3ab9a310c1d52fd092ed8461478d6d2f50e7"
                      },
                      {
                          "name":  "cli-helper",
                          "inputPaths":  [
                                             "cli-helper/src",
+                                            "common/setup-msvc.bat",
+                                            "common/prepare-ddbase.bat",
+                                            "vendor/build-ddbase.bat",
+                                            "vendor/dd/user.props",
+                                            "vendor/dd/projects/ddbase",
+                                            "vendor/dd/bin/Release_x64/ddbase.lib",
                                             "common/include/windowsError.h",
                                             "common/include/windowsHandle.h"
                                         ],
                          "buildScript":  "cli-helper/src/build-native.bat",
-                         "targetExecutable":  "cli-helper/bin/magichat-cli.exe",
-                         "sourceHash":  "37e8233f18117443b60ccb7debe54bce05e886e756b572b3704234ec8e8e745a",
-                         "targetHash":  "f172d7049b0a4fcdbc289a7ff2cc14f547aceca845c9aec5a3d0e565c15520ae"
+                         "targetPath":  "cli-helper/bin/magichat-cli.exe",
+                         "sourceHash":  "5ebd4b1f1fbe1204902571bc98b444769748550b981bf3aee36171407e8afb56",
+                         "targetHash":  "79faeb92d5b64bf27f937d8605faa37a98e16c8065592f8bea8e0d848ee31784"
                      },
                      {
                          "name":  "js-launcher",
                          "inputPaths":  [
                                             "js-launcher/src",
-                                            "common/include/windowsCommandLine.h",
+                                            "common/setup-msvc.bat",
+                                            "common/prepare-ddbase.bat",
+                                            "vendor/build-ddbase.bat",
+                                            "vendor/dd/user.props",
+                                            "vendor/dd/projects/ddbase",
+                                            "vendor/dd/bin/Release_x64/ddbase.lib",
                                             "common/include/windowsHandle.h"
                                         ],
                          "buildScript":  "js-launcher/src/build-native.bat",
-                         "targetExecutable":  "js-launcher/bin/js-launcher.exe",
-                         "sourceHash":  "271e4b02044142f7a0f1d0534de5e682046be6aa50101833d6cd9c15a891b7cb",
-                         "targetHash":  "90e33512e50cf8e41941b0d78002fbc6a22d386cc472d3537e3218bb48e2380b"
+                         "targetPath":  "js-launcher/bin/js-launcher.exe",
+                         "sourceHash":  "76dfcdc67b1bfcb6c6e31a7bed69aefb2df422344429227f31719017843c3636",
+                         "targetHash":  "f5d65888a79bd1dd2ee4306abcfa21d2a7bb122e2f50bc673fe9d893e95f896c"
                      },
                      {
                          "name":  "windows-service",
                          "inputPaths":  [
                                             "windows-service/src",
+                                            "common/setup-msvc.bat",
+                                            "common/prepare-ddbase.bat",
+                                            "vendor/build-ddbase.bat",
+                                            "vendor/dd/user.props",
+                                            "vendor/dd/projects/ddbase",
+                                            "vendor/dd/bin/Release_x64/ddbase.lib",
                                             "common/include/windowsHandle.h"
                                         ],
                          "buildScript":  "windows-service/src/build-native.bat",
-                         "targetExecutable":  "windows-service/bin/windows-service.exe",
-                         "sourceHash":  "574f1a64e59d7718aa4be544875bb58f833762448bcff4838f90c127b40262f0",
-                         "targetHash":  "62fc86b4ea01b81426cfc6b0a2c358024ba719b6a20debc4de67109f93412de8"
+                         "targetPath":  "windows-service/bin/windows-service.exe",
+                         "sourceHash":  "03477ca70f64b609f74002a7370444cbc65f7dea24f104948079c8657c8c068a",
+                         "targetHash":  "86f61de4a8e129ffc64930d32de1e66aedd8e132972e130eaf7e88d88db0e452"
                      },
                      {
                          "name":  "launcher",
                          "inputPaths":  [
                                             "launcher/src",
+                                            "common/setup-msvc.bat",
+                                            "common/prepare-ddbase.bat",
+                                            "vendor/build-ddbase.bat",
+                                            "vendor/dd/user.props",
+                                            "vendor/dd/projects/ddbase",
+                                            "vendor/dd/bin/Release_x64/ddbase.lib",
                                             "../build/appIcon.ico",
-                                            "common/include/windowsCommandLine.h",
                                             "common/include/windowsError.h",
                                             "common/include/windowsHandle.h"
                                         ],
                          "buildScript":  "launcher/src/build-native.bat",
-                         "targetExecutable":  "launcher/bin/launcher.exe",
-                         "sourceHash":  "a004ae5e998f2fea160dc61e889dc5e718015a45ba8e4bbe800317e885ed7074",
-                         "targetHash":  "fa76c33f7bc06d80ed433ea28855c348890bd3016b4f0c0ccebcaaf8053a8a15"
+                         "targetPath":  "launcher/bin/launcher.exe",
+                         "sourceHash":  "87badd980c0c2f0cfe3768d35274ff3ca1200db3db7e6fbb40d76a6c67656b5a",
+                         "targetHash":  "935d62c3307c3f8ded0cc9c53505e5fd5da18ca3793d0900747c437bac99b617"
                      }
                  ]
 }

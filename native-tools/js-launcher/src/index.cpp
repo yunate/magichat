@@ -1,5 +1,7 @@
-#include "windowsCommandLine.h"
 #include "windowsHandle.h"
+
+#include "ddbase/ddcmd_line_utils.h"
+#include "ddbase/windows/ddmoudle_utils.h"
 
 #include <shellapi.h>
 #include <tlhelp32.h>
@@ -12,14 +14,13 @@
 
 namespace {
 
-using magichat::native::quoteWindowsArgument;
 using magichat::native::UniqueHandle;
 
 std::wstring createArguments(int argumentCount, wchar_t* arguments[]) {
-  std::wstring result = quoteWindowsArgument(arguments[1]);
+  std::wstring result = dd::ddcmd_line_utils::quote_arg(arguments[1]);
   for (int index = 3; index < argumentCount; ++index) {
     result.push_back(L' ');
-    result.append(quoteWindowsArgument(arguments[index]));
+    result.append(dd::ddcmd_line_utils::quote_arg(arguments[index]));
   }
   if (result.size() > 32'767) throw std::runtime_error("JavaScript parameters are too long");
   return result;
@@ -31,26 +32,21 @@ std::wstring createElevatedArguments(
   wchar_t* arguments[]
 ) {
   std::wstring result = L"--elevated ";
-  result.append(quoteWindowsArgument(executablePath));
+  result.append(dd::ddcmd_line_utils::quote_arg(executablePath));
   for (int index = 1; index < argumentCount; ++index) {
     result.push_back(L' ');
-    result.append(quoteWindowsArgument(arguments[index]));
+    result.append(dd::ddcmd_line_utils::quote_arg(arguments[index]));
   }
   if (result.size() > 32'767) throw std::runtime_error("JavaScript parameters are too long");
   return result;
 }
 
 std::wstring getCurrentExecutablePath() {
-  std::wstring result(32'768, L'\0');
-  const DWORD length = GetModuleFileNameW(
-    nullptr,
-    result.data(),
-    static_cast<DWORD>(result.size())
-  );
-  if (length == 0 || length == result.size()) {
-    throw std::runtime_error("Failed to resolve launcher executable");
+  std::wstring result = dd::ddmoudle_utils::get_moudle_pathW();
+  if (result.empty()) {
+    const DWORD error = GetLastError();
+    throw std::runtime_error("Failed to resolve launcher executable: " + std::to_string(error));
   }
-  result.resize(length);
   return result;
 }
 
@@ -107,7 +103,7 @@ bool isProcessElevated() {
 }
 
 DWORD launch(const std::wstring& executablePath, const std::wstring& parameters) {
-  std::wstring commandLine = quoteWindowsArgument(executablePath) + L" " + parameters;
+  std::wstring commandLine = dd::ddcmd_line_utils::quote_arg(executablePath) + L" " + parameters;
   STARTUPINFOW startupInfo{};
   startupInfo.cb = sizeof(startupInfo);
   startupInfo.dwFlags = STARTF_USESHOWWINDOW;
@@ -161,10 +157,10 @@ int wmain(int argumentCount, wchar_t* arguments[]) {
       if (!SetEnvironmentVariableW(L"ELECTRON_RUN_AS_NODE", L"1")) {
         throw std::runtime_error("Failed to configure JavaScript host environment");
       }
-      std::wstring parameters = quoteWindowsArgument(arguments[3]);
+      std::wstring parameters = dd::ddcmd_line_utils::quote_arg(arguments[3]);
       for (int index = 5; index < argumentCount; ++index) {
         parameters.push_back(L' ');
-        parameters.append(quoteWindowsArgument(arguments[index]));
+        parameters.append(dd::ddcmd_line_utils::quote_arg(arguments[index]));
       }
       return static_cast<int>(launch(arguments[2], parameters));
     }

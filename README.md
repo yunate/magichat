@@ -18,7 +18,7 @@
 
 打包前增加一个下载缓存步骤, 缓存 npm, Electron 和 electron-builder 的下载目录, 按系统, 架构和 `package-lock.json` 区分. 首次需要下载, 成功保存缓存后供后续运行复用; lockfile 变化会使用新的缓存键. 不缓存 `node_modules`, 开发证书或发布凭据, 命中缓存也仍执行 `npm ci`.
 
-构建使用 GitHub-hosted Windows runner 自带的 Node.js/npm. ddwhouses 直接使用仓库中的 `native-tools/ddwhouses/bin/ddwhouses.exe`, 不拉取或编译 ddwhouses 和 ddbase; MagicHat 自有的原生工具仍由现有打包入口构建.
+构建使用 GitHub-hosted Windows runner 自带的 Node.js/npm, 取代码时递归检出固定版本的 Git submodule. ddwhouses 直接使用仓库中的 `native-tools/ddwhouses/bin/ddwhouses.exe`, 不重新编译; MagicHat 自有的原生工具由现有打包入口先编译共享的 ddbase 静态库, 再构建各工具.
 
 每次手动运行都会在打包成功后发布, 不提供只构建模式. 签名行为完全沿用 `package.bat`, 当前使用开发自签名证书, 不是公开信任或 SignPath 签名. 工作流不额外生成来源报告和哈希清单.
 
@@ -39,10 +39,12 @@
 - 开发环境需要 Node.js 20 或更高版本.
 - Electron 安装包包含所需 Chromium 和 Node.js runtime.
 - npm registry 统一由根目录 `.npmrc` 配置.
+- Native 构建需要 Visual Studio C++ build tools, Windows SDK 和 MSBuild. `native-tools/vendor/dd` 是 https://github.com/yunate/dd 的 Git submodule, 首次拉取源码后运行 `git submodule update --init --recursive`, 或克隆时使用 `git clone --recurse-submodules`.
 
 ## 常用命令
 
 ```bash
+git submodule update --init --recursive
 npm install
 npm run typecheck
 npm run build
@@ -61,7 +63,16 @@ npm start
 - MagicHat 启动的 Python 脚本会通过 `sitecustomize.py` 自动加载 `MagicHat.py`, 可以调用 `mhsetenv({"KEY": "value"}, "../")` 更新目标 Macro, 或在 MagicHat Terminal 中调用 `mhcall("./path.mh")` 同步执行相对当前脚本的 Command Item. 需要显式导入时可以使用 `from MagicHat import mhcall, mhsetenv`.
 - `npm run package`: 使用 Electron Builder 构建未签名的 `dist-release/MagicHat Setup 1.0.0.exe`.
 
-Windows 下也可以使用 `start.bat` 和 `package.bat`. 两个入口都通过 `npm run build` 进入唯一的 `npm run build:native` 步骤, 不会重复检查. 统一构建读取 `native-tools/native-projects.json`, 仅在源码或 target 哈希变化以及 target 缺失时调用项目构建脚本, 并只在成功后更新表. Native 项目使用 MSVC 编译; 构建脚本优先使用 `PATH` 中的 `cl.exe`, 否则通过 Visual Studio Installer 定位并加载已安装的 x64 C++ build tools.
+Windows 下也可以使用 `start.bat` 和 `package.bat`. 两个入口都通过 `npm run build` 进入 `npm run build:native`. 统一构建读取 `native-tools/native-projects.json`, 先检查共享 ddbase 静态库, 仅在源码或 target 哈希变化以及 target 缺失时调用构建脚本, 并只在成功后更新表. 各工具独立构建时也检查同一份库, 不重复编译未变化的依赖. Native 项目使用 MSVC C++20, x64 和 `/MT`; 构建脚本复用已初始化的 x64 MSVC 环境, 否则通过 Visual Studio Installer 定位并加载 x64 C++ build tools.
+
+所有自建 Native 工具已配置 ddbase 头文件路径和静态链接, C++ 源码可按需使用 `#include "ddbase/str/ddstr.h"` 等具体头文件. 现有业务实现不因依赖接入而自动替换. dd 固定到父仓库记录的提交, 正常构建不联网更新. 要显式升级到上游 `main` 最新版本:
+
+```bash
+git submodule update --remote native-tools/vendor/dd
+npm run build:native
+```
+
+升级验证后, 随父仓库提交更新后的 submodule 指针. 不应只提交本机生成的静态库.
 
 `package.bat` 不接受参数, 当前固定使用开发自签名证书; 证书文件不存在时调用项目的开发证书生成脚本. CI 与本地使用同一个入口. 开发自签名不等于用户电脑默认信任的发行签名, 私钥和证书文件不应提交到仓库或附加到发布产物. 签名失败仍由现有脚本报告失败, 不在工作流中增加降级逻辑.
 

@@ -13,18 +13,17 @@ void requireGraphics(Gdiplus::Status status) {
   if (status != Gdiplus::Ok) throw std::runtime_error("Desktop overlay graphics operation failed.");
 }
 
-}
-
-Render::Render() {
+dd::ddexec_guard initGdiPlus() {
+  ULONG_PTR token = 0;
   const Gdiplus::GdiplusStartupInput input;
-  requireGraphics(Gdiplus::GdiplusStartup(&_graphicsToken, &input, nullptr));
-  updateDisplayBounds();
+  requireGraphics(Gdiplus::GdiplusStartup(&token, &input, nullptr));
+  return dd::ddexec_guard([token] { Gdiplus::GdiplusShutdown(token); });
 }
 
-Render::~Render() {
-  _drawers.clear();
-  _surface.reset();
-  Gdiplus::GdiplusShutdown(_graphicsToken);
+}
+
+Render::Render() : _shutdownGdiPlus(initGdiPlus()) {
+  updateDisplayBounds();
 }
 
 void Render::addDrawer(std::unique_ptr<IDrawer> drawer) {
@@ -34,23 +33,35 @@ void Render::addDrawer(std::unique_ptr<IDrawer> drawer) {
   _drawers.push_back(std::move(drawer));
 }
 
+void Render::setExclusiveDrawer(IDrawer* drawer) {
+  _exclusiveDrawer = drawer;
+  for (const auto& current : _drawers) {
+    if (current.get() != drawer) current->clear();
+  }
+  _needsPresent = true;
+}
+
 void Render::apply(const Config& config) {
+  _needsPresent = true;
   for (const auto& drawer : _drawers) {
     drawer->apply(config);
   }
 }
 
-void Render::onMouseEvent(const MouseEvent& event) {
+bool Render::onMouseEvent(const MouseEvent& event) {
   auto local = event;
   local.positionX -= _desktopRect.left;
   local.positionY -= _desktopRect.top;
   for (const auto& drawer : _drawers) {
-    drawer->onMouseEvent(local);
+    if (_exclusiveDrawer != nullptr && drawer.get() != _exclusiveDrawer) continue;
+    if (drawer->onMouseEvent(local)) return true;
   }
+  return false;
 }
 
 void Render::onKeyboardEvent(const KeyboardEvent& event) {
   for (const auto& drawer : _drawers) {
+    if (_exclusiveDrawer != nullptr && drawer.get() != _exclusiveDrawer) continue;
     drawer->onKeyboardEvent(event);
   }
 }
@@ -68,17 +79,18 @@ void Render::raiseWindow(HWND window) {
     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE), "Raise desktop overlay overlay");
 }
 
-void Render::updateDisplayBounds() {
+bool Render::updateDisplayBounds() {
   const auto desktopLeft = GetSystemMetrics(SM_XVIRTUALSCREEN);
   const auto desktopTop = GetSystemMetrics(SM_YVIRTUALSCREEN);
   const auto desktopRight = desktopLeft + GetSystemMetrics(SM_CXVIRTUALSCREEN);
   const auto desktopBottom = desktopTop + GetSystemMetrics(SM_CYVIRTUALSCREEN);
   const RECT bounds{desktopLeft, desktopTop, desktopRight, desktopBottom};
-  if (EqualRect(&_desktopRect, &bounds)) return;
+  if (EqualRect(&_desktopRect, &bounds)) return false;
   _desktopRect = bounds;
   for (const auto& drawer : _drawers) {
     drawer->onDisplayBoundsChange(_desktopRect);
   }
+  return true;
 }
 
 void Render::prepareSurface() {
@@ -93,15 +105,16 @@ void Render::prepareSurface() {
 }
 
 void Render::draw(HWND window) {
-  if (std::none_of(_drawers.begin(), _drawers.end(), [](const auto& drawer) { return drawer->isDirty(); })) {
-    showWindow(window, false);
+  if (!_needsPresent && std::none_of(_drawers.begin(), _drawers.end(), [](const auto& drawer) { return drawer->isDirty(); })) {
+    if (_isVisible) raiseWindow(window);
     return;
   }
-
+  _needsPresent = false;
   prepareSurface();
 
   RECT contentRect{};
   for (const auto& drawer : _drawers) {
+    if (_exclusiveDrawer != nullptr && drawer.get() != _exclusiveDrawer) continue;
     const auto rect = drawer->draw(*_surface);
     if (IsRectEmpty(&rect)) continue;
     if (IsRectEmpty(&contentRect)) {

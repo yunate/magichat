@@ -16,6 +16,7 @@ import { qrTool } from "./qr";
 import { imageOcrTool } from "./imageOcr";
 import { fileOccupancyTool } from "./fileOccupancy";
 import { mouseTrailTool } from "./mouseTrail";
+import { desktopBoardTool } from "./desktopBoard";
 
 gToolsRegistry.registerTool(markdownTool);
 gToolsRegistry.registerTool(base64Tool);
@@ -34,3 +35,4 @@ gToolsRegistry.registerTool(qrTool);
 gToolsRegistry.registerTool(imageOcrTool);
 gToolsRegistry.registerTool(fileOccupancyTool);
 gToolsRegistry.registerTool(mouseTrailTool);
+gToolsRegistry.registerTool(desktopBoardTool);

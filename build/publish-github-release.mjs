@@ -16,6 +16,8 @@ if (!versionPattern.test(appVersion)) {
 
 const installerName = `MagicHat Setup ${appVersion}.exe`;
 const installerPath = path.join(rootDirectory, "dist-release", installerName);
+const publishedInstallerName = "MagicHat.Setup.exe";
+const publishedInstallerPath = path.join(rootDirectory, "dist-release", publishedInstallerName);
 
 for (const artifactPath of [installerPath]) {
   if (!fs.existsSync(artifactPath) || !fs.statSync(artifactPath).isFile()) {
@@ -47,11 +49,6 @@ function compareVersions(left, right) {
     if (leftParts[index] !== rightParts[index]) return leftParts[index] - rightParts[index];
   }
   return 0;
-}
-
-function getAssetVersion(assetName) {
-  const installerMatch = /^MagicHat(?: Setup |\.Setup\.)(\d+\.\d+\.\d+\.\d+)\.exe$/.exec(assetName);
-  return installerMatch?.[1] ?? null;
 }
 
 function getReleaseVersion(release) {
@@ -88,9 +85,9 @@ function listRepositoryItems(resource) {
   return pages.flat();
 }
 
-function deleteForeignAssets(tag, assets, retainedVersion) {
+function deleteForeignAssets(tag, assets) {
   for (const asset of assets) {
-    if (getAssetVersion(asset.name) === retainedVersion) continue;
+    if (asset.name === publishedInstallerName) continue;
     console.log(`Deleting stale asset ${asset.name} from release ${tag}.`);
     runGitHubCli(["release", "delete-asset", tag, asset.name, "--repo", repository, "--yes"]);
   }
@@ -123,11 +120,12 @@ function deleteOldReleasesAndTags(releases) {
 
 function createLatestRelease(targetCommitish) {
   console.log(`Creating release ${releaseTag} for MagicHat ${appVersion}.`);
+  fs.copyFileSync(installerPath, publishedInstallerPath);
   runGitHubCli([
     "release",
     "create",
     releaseTag,
-    installerPath,
+    publishedInstallerPath,
     "--repo",
     repository,
     "--target",
@@ -148,7 +146,7 @@ const latestRelease = releases.find((release) => release.tag_name === releaseTag
 if (latestRelease === undefined) {
   createLatestRelease("main");
   deleteOldReleasesAndTags(releases);
-  console.log(`Published ${installerName}.`);
+  console.log(`Published ${publishedInstallerName} for MagicHat ${appVersion}.`);
   process.exit(0);
 }
 
@@ -161,12 +159,13 @@ if (compareVersions(appVersion, previousVersion) < 0) {
   throw new Error(`VERSION ${appVersion} is older than published version ${previousVersion}.`);
 }
 
-console.log(`Publishing ${installerName} to ${repository} release ${releaseTag}.`);
+console.log(`Publishing ${publishedInstallerName} for MagicHat ${appVersion} to ${repository} release ${releaseTag}.`);
+fs.copyFileSync(installerPath, publishedInstallerPath);
 runGitHubCli([
   "release",
   "upload",
   releaseTag,
-  installerPath,
+  publishedInstallerPath,
   "--repo",
   repository,
   "--clobber",
@@ -183,6 +182,6 @@ runGitHubCli([
   `MagicHat ${appVersion}`,
   "--latest",
 ]);
-deleteForeignAssets(releaseTag, latestRelease.assets, appVersion);
+deleteForeignAssets(releaseTag, latestRelease.assets);
 deleteOldReleasesAndTags(releases);
-console.log(`Published ${installerName}.`);
+console.log(`Published ${publishedInstallerName} for MagicHat ${appVersion}.`);

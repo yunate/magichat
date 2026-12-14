@@ -24,6 +24,7 @@ const execFileAsync = promisify(execFile);
 const RELEASE_API_URL = "https://api.github.com/repos/ddmagichat/magichat-release/releases/tags/latest";
 const RELEASE_DOWNLOAD_URL_PREFIX = "https://github.com/ddmagichat/magichat-release/releases/download/latest/";
 const ASSET_NAME_PATTERN = /^MagicHat(?: Setup |\.Setup\.)(\d+\.\d+\.\d+\.\d+)\.exe$/;
+const INSTALLER_ASSET_NAME = "MagicHat.Setup.exe";
 const APPLICATION_EXECUTABLE_NAME = "MagicHat.exe";
 
 function resolveUpdateCheckDelayMs(checkDelaySeconds: UpdateCheckDelaySeconds): number {
@@ -125,19 +126,32 @@ export class UpdateService implements UpdateServerRpcApi {
     if (typeof release !== "object" || release === null || !("assets" in release) || !Array.isArray(release.assets)) {
       throw new Error("GitHub Release assets are invalid.");
     }
-    let match: RegExpExecArray | null = null;
+    let name: string | null = null;
+    let version: ApplicationVersion | null = null;
     for (const candidate of release.assets) {
       const asset: unknown = candidate;
       if (typeof asset !== "object" || asset === null || !("name" in asset) || typeof asset.name !== "string") continue;
-      match = ASSET_NAME_PATTERN.exec(asset.name);
-      if (match !== null) break;
+      if (asset.name === INSTALLER_ASSET_NAME) {
+        const titleMatch = "name" in release && typeof release.name === "string"
+          ? /^MagicHat Setup (\d+\.\d+\.\d+\.\d+)$/.exec(release.name)
+          : null;
+        if (titleMatch === null) {
+          throw new Error("GitHub Release title must contain the installer version.");
+        }
+        name = asset.name;
+        version = ApplicationVersion.parse(titleMatch[1]);
+        break;
+      }
+      const match = ASSET_NAME_PATTERN.exec(asset.name);
+      if (match !== null && name === null) {
+        name = asset.name;
+        version = ApplicationVersion.parse(match[1]);
+      }
     }
-    if (match === null) {
+    if (name === null || version === null) {
       console.log("[update] No update is available, the latest release does not match the expected asset pattern.");
       return null;
     }
-    const name = match[0];
-    const version = ApplicationVersion.parse(match[1]);
     if (version.compare(currentVersion) <= 0) {
       console.log("[update] No update is available, the current version is up-to-date.");
       return null;

@@ -38,6 +38,7 @@ PhysicalKey physicalKey(std::string_view code) {
       {"NumpadAdd", 0x4e}, {"Numpad1", 0x4f}, {"Numpad2", 0x50}, {"Numpad3", 0x51},
       {"Numpad0", 0x52}, {"NumpadDecimal", 0x53}, {"IntlBackslash", 0x56},
       {"IntlRo", 0x73}, {"IntlYen", 0x7d}, {"Convert", 0x79}, {"NonConvert", 0x7b},
+      {"NumpadEqual", 0x59}, {"NumpadComma", 0x7e},
       {"KanaMode", 0x70}, {"NumpadEnter", 0xe01c}, {"ControlRight", 0xe01d},
       {"NumpadDivide", 0xe035}, {"PrintScreen", 0xe037}, {"AltRight", 0xe038},
       {"Home", 0xe047}, {"ArrowUp", 0xe048}, {"PageUp", 0xe049}, {"ArrowLeft", 0xe04b},
@@ -54,6 +55,7 @@ PhysicalKey physicalKey(std::string_view code) {
     }
     if (code == "Pause") specialVirtualKey = VK_PAUSE;
     if (code == "NumLock") specialVirtualKey = VK_NUMLOCK;
+    if (code == "Help") specialVirtualKey = VK_HELP;
   }
   if (specialVirtualKey != 0) return {0, false, specialVirtualKey};
   if (scan == 0) throw std::runtime_error("Unsupported mouse trail physical trigger key.");
@@ -62,7 +64,7 @@ PhysicalKey physicalKey(std::string_view code) {
 }
 
 LLHookInputCapture::LLHookInputCapture(
-  std::function<void(const MouseEvent&)> onMouseEvent,
+  std::function<bool(const MouseEvent&)> onMouseEvent,
   std::function<void(const KeyboardEvent&)> onKeyboardEvent,
   std::function<void()> onError
 )
@@ -101,7 +103,7 @@ LRESULT CALLBACK LLHookInputCapture::mouseProcedure(int code, WPARAM message, LP
         break;
       default: return CallNextHookEx(nullptr, code, message, data);
       }
-      _current->_onMouseEvent(event);
+      if (_current->_onMouseEvent(event)) return 1;
     } catch (...) { _current->_onError(); }
   }
   return CallNextHookEx(nullptr, code, message, data);

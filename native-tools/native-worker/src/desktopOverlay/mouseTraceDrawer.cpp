@@ -57,18 +57,19 @@ void MouseTraceDrawer::apply(const Config& config) {
   _key = key;
   _isHeld = isHeld;
   _hasActiveStroke = false;
+  if (!_config.isEnabled) clear();
 }
 
-void MouseTraceDrawer::onMouseEvent(const MouseEvent& event) {
-  if (event.type != MouseEventType::MOVE) return;
-  if (_config.triggerMode != TriggerMode::ALWAYS && !_isHeld) return;
+bool MouseTraceDrawer::onMouseEvent(const MouseEvent& event) {
+  if (!_config.isEnabled || event.type != MouseEventType::MOVE) return false;
+  if (_config.triggerMode != TriggerMode::ALWAYS && !_isHeld) return false;
   const auto now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
   const auto positionX = static_cast<float>(event.positionX);
   const auto positionY = static_cast<float>(event.positionY);
   if (_hasActiveStroke && !_points.empty()) {
     const auto& previous = _points.back();
     const auto distance = std::hypot(positionX - previous.positionX, positionY - previous.positionY);
-    if (distance < 1.0f || now - previous.time < 0.004) return;
+    if (distance < 1.0f || now - previous.time < 0.004) return false;
     if (_config.hasParticles && distance >= 4.0f) {
       const auto angle = randomUnit() * 6.2831853f;
       const auto speed = 16.0f + randomUnit() * 36.0f;
@@ -80,6 +81,7 @@ void MouseTraceDrawer::onMouseEvent(const MouseEvent& event) {
   _points.push_back({positionX, positionY, now, startsStroke});
   if (_points.size() > 512) _points.pop_front();
   _hasActiveStroke = true;
+  return false;
 }
 
 void MouseTraceDrawer::onKeyboardEvent(const KeyboardEvent& input) {
@@ -92,9 +94,14 @@ void MouseTraceDrawer::onKeyboardEvent(const KeyboardEvent& input) {
 }
 
 void MouseTraceDrawer::onDisplayBoundsChange(const RECT&) {
+  clear();
+}
+
+void MouseTraceDrawer::clear() {
   _points.clear();
   _particles.clear();
   _hasActiveStroke = false;
+  _isHeld = _key.virtualKey != 0 && (GetAsyncKeyState(static_cast<int>(_key.virtualKey)) & 0x8000) != 0;
 }
 
 bool MouseTraceDrawer::isDirty() const {

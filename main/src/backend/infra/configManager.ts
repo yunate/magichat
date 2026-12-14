@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ConfigServerRpcApi } from "../../../../common/config/configRpcApi";
 import { COMMAND_CONFIG_KEY } from "../../../../common/config/command";
+import { DESKTOP_BOARD_CONFIG_KEY } from "../../../../common/config/desktopBoard";
 import { MOUSE_TRAIL_CONFIG_KEY } from "../../../../common/config/mouseTrail";
 import { GLOBAL_CONFIG_KEY, type MainWindowConfig } from "../../../../common/config/global";
 import { TASK_CENTER_CONFIG_KEY } from "../../../../common/config/taskCenter";
@@ -20,6 +21,7 @@ import { gApplicationPaths } from "../../infra/applicationPaths";
 const CONFIG_DIRECTORY = path.join(gApplicationPaths.dataDir, "config");
 
 const CONFIG_FILES: Readonly<Record<ConfigKey, string>> = {
+  [DESKTOP_BOARD_CONFIG_KEY]: "desktopBoard.json",
   [MOUSE_TRAIL_CONFIG_KEY]: "mouseTrail.json",
   [COMMAND_CONFIG_KEY]: "command.json",
   [GLOBAL_CONFIG_KEY]: "global.json",

@@ -1,4 +1,5 @@
 import { MouseTrailService } from "./mouseTrailService";
+import { DesktopBoardService } from "./desktopBoardService";
 import { NativeWorker } from "./nativeWorker";
 import type { NativeWorkerFeatureService } from "./nativeWorkerFeatureService";
 import { NativeWorkerHostMessageId, NativeWorkerMessageId } from "./nativeWorkerProtocol";
@@ -6,7 +7,8 @@ import { NativeWorkerHostMessageId, NativeWorkerMessageId } from "./nativeWorker
 export class NativeWorkerService {
   public constructor() {
     this._mouseTrailService = new MouseTrailService((service) => this._onConfigChange(service), this);
-    this._services = [this._mouseTrailService];
+    this._desktopBoardService = new DesktopBoardService((service) => this._onConfigChange(service), this);
+    this._services = [this._mouseTrailService, this._desktopBoardService];
     this._worker.onMessage((id, message) => {
       if (id === NativeWorkerHostMessageId.HELLO) {
         this._handleHello(message);
@@ -22,6 +24,10 @@ export class NativeWorkerService {
 
   public getMouseTrailService(): MouseTrailService {
     return this._mouseTrailService;
+  }
+
+  public getDesktopBoardService(): DesktopBoardService {
+    return this._desktopBoardService;
   }
 
   public send(id: number, message: Buffer): Promise<Buffer | null> {
@@ -107,6 +113,12 @@ export class NativeWorkerService {
     const { processId, token } = await this._worker.start(shouldForceUac);
     this._initializationStatus = "started";
     await this._sendInit(processId, token);
+    for (const service of this._services) {
+      const request = service.getConfigRequest();
+      if (request === null) continue;
+      const result = await this._worker.send(request.id, request.message);
+      if (result.length !== 0) throw new Error("Invalid native feature configuration response.");
+    }
     this._initializationStatus = "ready";
   }
 
@@ -149,6 +161,7 @@ export class NativeWorkerService {
 
   private readonly _worker = new NativeWorker();
   private readonly _mouseTrailService: MouseTrailService;
+  private readonly _desktopBoardService: DesktopBoardService;
   private readonly _services: readonly NativeWorkerFeatureService[];
   private _isDisposed = false;
   private _initializationStatus: "not-started" | "started" | "ready" = "not-started";

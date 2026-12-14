@@ -1,4 +1,5 @@
 import type { NativeWorkerService } from "./nativeWorkerService";
+import type { NativeWorkerMessageId } from "./nativeWorkerProtocol";
 
 export abstract class NativeWorkerFeatureService {
   public constructor(
@@ -10,6 +11,8 @@ export abstract class NativeWorkerFeatureService {
   }
 
   public abstract isWorkerRequired(): boolean;
+
+  public abstract getConfigRequest(): { id: NativeWorkerMessageId; message: Buffer } | null;
 
   public onMessage(_id: number, _message: Buffer): boolean {
     return false;

@@ -1,5 +1,6 @@
 import { COMMAND_CONFIG_KEY } from "../../../common/config/command";
 import { MOUSE_TRAIL_CONFIG_KEY } from "../../../common/config/mouseTrail";
+import { DESKTOP_BOARD_CONFIG_KEY } from "../../../common/config/desktopBoard";
 import { BridgeRouter } from "../../../common/ipc_bridge/rpc";
 import { gApplicationPaths } from "../infra/applicationPaths";
 import { gConfigManager } from "./infra/configManager";
@@ -27,8 +28,15 @@ export class BackendApplication {
           console.error(`[mouse-trail] configuration apply failed: ${message}`);
         });
       }
+      if (configKey === DESKTOP_BOARD_CONFIG_KEY) {
+        void this._updateDesktopBoardConfig().catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : String(error);
+          console.error(`[desktop-board] configuration apply failed: ${message}`);
+        });
+      }
     });
     await this._updateMouseTrailConfig();
+    await this._updateDesktopBoardConfig();
     gTaskManager.startQueuedTasks();
   }
 
@@ -63,6 +71,10 @@ export class BackendApplication {
   private _updateMouseTrailConfig(): Promise<void> {
     const config = gConfigManager.get(MOUSE_TRAIL_CONFIG_KEY);
     return gNativeWorkerService.getMouseTrailService().applyConfig(config);
+  }
+
+  private _updateDesktopBoardConfig(): Promise<void> {
+    return gNativeWorkerService.getDesktopBoardService().applyConfig(gConfigManager.get(DESKTOP_BOARD_CONFIG_KEY));
   }
 
   private _unsubscribeConfigChanges: (() => void) | null = null;

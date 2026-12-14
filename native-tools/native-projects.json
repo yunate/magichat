@@ -11,13 +11,18 @@
                                         ],
                          "buildScript":  "vendor/build-ddbase.bat",
                          "targetPath":  "vendor/dd/bin/Release_x64/ddbase.lib",
-                         "sourceHash":  "dbff39c662a8636760055e988c049f411c402bf2e2a7e9d7a542a278f6086657",
-                         "targetHash":  "aeadfe1eabd8ed86f0e4420113f56b980818e4a98044ac91d7f2e47a398f0f08"
+                         "sourceHash":  "4ad9ab9a194bec4745dfcc7508d0bc858a29223702e73d29998a43de35fb8568",
+                         "targetHash":  "f5c795e4235c6089ffd175f2b2265ae6a557e07970f99d0bfacb1b1b70606f83"
                      },
                      {
                          "name":  "native-worker",
                          "inputPaths":  [
                                             "native-worker/src",
+                                            "common/include/pipeSocket.h",
+                                            "common/src/pipeSocket.cpp",
+                                            "vendor/dd/projects/ddwin",
+                                            "common/include/colorUtil.h",
+                                            "common/include/jsonUtil.h",
                                             "common/setup-msvc.bat",
                                             "common/prepare-ddbase.bat",
                                             "vendor/build-ddbase.bat",
@@ -30,8 +35,8 @@
                                         ],
                          "buildScript":  "native-worker/src/build-native.bat",
                          "targetPath":  "native-worker/bin/native-worker.exe",
-                         "sourceHash":  "e26c94785e6c1b6b6fbd4b9cca58fd44fcd19d74e27e5e402e9988af0b4cf63a",
-                         "targetHash":  "132d9186e0719b43fb38a596e21d3ab9a310c1d52fd092ed8461478d6d2f50e7"
+                         "sourceHash":  "ed6a0337a0d3a453c7613d8ea8ed033766fed3123a8484b283c7845b300957d1",
+                         "targetHash":  "d1bddd5b0fcdd4505c1954d464e41a73e5af5b65f8b332a204364714501e3664"
                      },
                      {
                          "name":  "cli-helper",
@@ -65,8 +70,8 @@
                                         ],
                          "buildScript":  "js-launcher/src/build-native.bat",
                          "targetPath":  "js-launcher/bin/js-launcher.exe",
-                         "sourceHash":  "76dfcdc67b1bfcb6c6e31a7bed69aefb2df422344429227f31719017843c3636",
-                         "targetHash":  "f5d65888a79bd1dd2ee4306abcfa21d2a7bb122e2f50bc673fe9d893e95f896c"
+                         "sourceHash":  "1ea8ac081585b9ac93f32c0f1ef463d48e4ea74d11773bb243a02022ad05a22a",
+                         "targetHash":  "53917a65d9f50c3e0590a84c98fab4956b821f6b5c35b6d6ca0a3b435226b608"
                      },
                      {
                          "name":  "windows-service",
@@ -82,8 +87,8 @@
                                         ],
                          "buildScript":  "windows-service/src/build-native.bat",
                          "targetPath":  "windows-service/bin/windows-service.exe",
-                         "sourceHash":  "03477ca70f64b609f74002a7370444cbc65f7dea24f104948079c8657c8c068a",
-                         "targetHash":  "86f61de4a8e129ffc64930d32de1e66aedd8e132972e130eaf7e88d88db0e452"
+                         "sourceHash":  "e819b3ef2d9cf2602dad6b49dd23d0f9d4539d184ed5c154882ab6d6511b1a84",
+                         "targetHash":  "2d2003aefe92f54c27305e5eb21c181cd329fc7f9dded8cdee132e0bbbf1a47b"
                      },
                      {
                          "name":  "launcher",
@@ -102,7 +107,7 @@
                          "buildScript":  "launcher/src/build-native.bat",
                          "targetPath":  "launcher/bin/launcher.exe",
                          "sourceHash":  "87badd980c0c2f0cfe3768d35274ff3ca1200db3db7e6fbb40d76a6c67656b5a",
-                         "targetHash":  "935d62c3307c3f8ded0cc9c53505e5fd5da18ca3793d0900747c437bac99b617"
+                         "targetHash":  "08647afb140f3356001569cc84ecc75bca5f692e1c384249a500c0bd8b262642"
                      }
                  ]
 }

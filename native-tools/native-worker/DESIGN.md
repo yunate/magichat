@@ -8,7 +8,7 @@
 - NativeWorker 的 start(), stop() 和 dispose() 均不接收业务回调. start() 在管道连接后标记 running 并返回 PID 和 token, 此时尚未执行 INIT. stop() 只关闭连接并等待退出; dispose() 同样执行停止流程并禁止后续启动. 业务调用方负责先完成 SHUTDOWN 再停止进程.
 - Backend 的 NativeWorkerService 提供内部 init(), shutdown(), getState() 和 dispose(), 持有 NativeWorker 和 MouseTrailService 子 Service, 统一处理 INIT/SHUTDOWN, 身份和结果校验, 以及 C++ 发来的 HELLO 路由与回复. Service 自身的队列串行化需求变更和完整业务启停流程, 单独记录初始化进度, 防止并发调用打断握手或在 INIT 失败后自动重发. 暂不建立动态注册表或引用计数框架.
 - nativeWorkerProtocol.ts 与 NativeWorker 和业务 Service 一同归 main 所有, 不放入 common.
-- C++ 主循环只负责收包, 调用 NativeWorkerService::onMessage() 和回复, WorkerConnection 负责分帧. NativeWorkerService 持有 token, 初始化状态和退出标志, 私有实现 handleInit(), handleShutdown() 和 sendHello(), 不在主循环中累积 ID 分支或业务逻辑.
+- 公共 PipeSocket 负责管道连接和长度分帧. App 持有一个 PipeSocket, 在主线程注册窗口处理器, 在管道线程循环收包, 同步派发请求并回复. NativeWorkerService 持有 token, 初始化状态和退出标志, 负责生命周期协议和反向握手.
 - 现有 CLI, UAC Broker 和 PipeBridgeSocket 不改动. 公共管道层抽象仍暂缓.
 
 ## 业务需求与进程
@@ -42,9 +42,10 @@ NativeWorkerService.send() 将子 Service 的消息加入父级唯一队列, 执
 
 | ID | 操作 | 请求 message | 成功 result | 接收方处理器 |
 | --- | --- | --- | --- | --- |
-| 1 | INIT | 空 | uint32 PID + 32 字节 ASCII token | C++ NativeWorkerService::handleInit |
-| 2 | SHUTDOWN | 空 | 空, 刷新回复后退出 | C++ NativeWorkerService::handleShutdown |
-| 3 | MOUSE_TRAIL_UPDATE_CONFIG | 完整配置二进制 | 空 | C++ NativeWorkerService::onMessage -> DesktopOverlayService::onMessage |
+| 1 | INIT | 空 | uint32 PID + 32 字节 ASCII token | C++ NativeWorkerService::_handleInit |
+| 2 | SHUTDOWN | 空 | 空, 刷新回复后退出 | C++ NativeWorkerService::_handleShutdown |
+| 3 | MOUSE_TRAIL_UPDATE_CONFIG | UTF-8 JSON | 空 | C++ DesktopOverlayService::onMessage |
+| 4 | DESKTOP_BOARD_UPDATE_CONFIG | UTF-8 JSON | 空 | C++ DesktopOverlayService::onMessage |
 | 0x80000001 | HELLO, C++ 调 TS | 空 | UTF-8 字符串 hello | main 的 NativeWorkerService |
 
 一个连接同一时间只有一个 TS 发起的请求在途. C++ 反向调用使用独立 ID, 不与该请求的回复混淆, 不增加 requestId 或通用 RPC 方法名. NativeWorker 匹配在途请求的回复 ID, 其他消息交给 onMessage 回调, 由 Service 按业务 ID 路由. NativeWorker 校验回复 success, Service 校验对应结果结构; 空请求不允许尾随字节.
@@ -55,14 +56,14 @@ NativeWorkerService.send() 将子 Service 的消息加入父级唯一队列, 执
 2. NativeWorker 生成随机 token 并监听本次启动专用的 Windows 命名管道.
 3. NativeWorker 使用 ApplicationPaths 提供的固定可执行文件路径, 以固定参数数组传入管道路径和 token. 不提权, 不开启网络监听服务.
 4. C++ Worker 连接一次管道. NativeWorker.start() 完成并返回 PID 和 token, NativeWorkerService 随后通过 send() 发送 INIT.
-5. C++ NativeWorkerService::handleInit() 拒绝重复初始化和非空消息, 通过自身的 sendHello() 调用 TS 并校验结果, 然后返回自身 PID 和启动 token. TS NativeWorkerService 校验二者后才标记业务初始化完成; 底层 running 状态仅表示进程已连接.
+5. C++ NativeWorkerService::_handleInit() 拒绝重复初始化和非空消息, 通过自身的 _sendHello() 调用 TS 并校验结果, 然后返回自身 PID 和启动 token. TS NativeWorkerService 校验二者后才标记业务初始化完成; 底层 running 状态仅表示进程已连接.
 6. 生命周期初始化不通知子 Service 或重发配置. 观察者触发的初始化完成后, 原 applyConfig() 继续调用父级 send(), 由发送入口检查状态并发送本次快照.
 
 初始化请求不向未验证的连接发送 token. PID 和 token 将连接绑定到本次启动, 不构成不同 Windows 用户之间的安全沙箱.
 
 ## C++ 调用 TS
 
-1. C++ 的 NativeWorkerService::sendHello() 在同一管道发送 HELLO 空消息并等待回复.
+1. C++ 的 NativeWorkerService::_sendHello() 在同一管道发送 HELLO 空消息并等待回复.
 2. TS 的 NativeWorker 即使正在等待 INIT 回复, 仍将不同 ID 的消息交给 onMessage 回调. NativeWorkerService 按 HELLO ID 分发到自身的 hello 处理方法.
 3. NativeWorkerService 验证消息为空并通过 respond() 回复 hello 字符串; NativeWorker 只负责沿用指定 ID 和成功标志封包.
 4. C++ 校验回复 ID, 成功标志和字符串, 确认往返完成后才继续 INIT. TS 普通拒绝会作为 INIT 失败向上传播, 不自动重发 HELLO 或重新初始化.
@@ -94,23 +95,15 @@ BackendApplication 正常退出时先注销配置监听, 再调用 dispose(). �
 - Worker 遇到管道 EOF 或 I/O 错误时返回非零退出码, 不进入重连循环.
 - 任何后续恢复, 回滚, 重试或强制终止策略仍须单独确认.
 
-## 轨迹配置
+## 覆盖窗口配置
 
 MOUSE_TRAIL_UPDATE_CONFIG 同时承载启用, 更新和关闭, 不拆分操作 ID. C++ NativeWorkerService 拒绝 INIT 前的配置请求; DesktopOverlayService 校验所有字段后才应用原生运行时并替换进程内配置, 不再次落盘. 未收到配置时不构造替代默认配置. hold 模式另外校验物理按键能否映射为 Windows 输入, 不可映射时直接拒绝, 不替换成默认键.
 
-message 长度必须恰好为 20 + triggerKeyLength, 所有 uint32 均为 little-endian:
+每个 message 是一个完整的 UTF-8 JSON 对象, 不含终止符. 仅替换对应功能的配置. `ddjson` 解析后按字段读取原始类型, 校验范围后再转换为运行时类型.
 
-| 字节偏移 | 类型 | 字段与范围 |
-| --- | --- | --- |
-| 0 | uint8 | isEnabled, 0 或 1 |
-| 1 | uint8 | triggerMode, 0=hold, 1=always |
-| 2 | uint8 | hasParticles, 0 或 1 |
-| 3 | uint8 | triggerKeyLength, 1-64 |
-| 4 | uint32 | color, 0x000000-0xffffff |
-| 8 | uint32 | width, 1-24 |
-| 12 | uint32 | duration, 100-2000 |
-| 16 | uint32 | opacity, 10-100 |
-| 20 | ASCII 字符串 | triggerKey, 无终止符, 长度由头部指定 |
+- 两者都需要 `color` (#RRGGBB), `width` (整数 1-24), `opacity` (整数 10-100).
+- 轨迹还需要 `isEnabled` 和 `hasParticles` (布尔值), `triggerMode` (hold 或 always), `triggerKey` (物理键名), `duration` (整数 100-2000). `shouldForceUac` 仅供 Backend 使用.
+- 画板还需要 `wakeKey` (可映射的物理键名) 和 `drawButton` (left, right 或 both).
 
 triggerKey 与共享 serializer 一致, 匹配 `[A-Za-z][A-Za-z0-9]{0,63}`, 并拒绝 Unidentified. TS 发送前使用共享 serializer 校验; C++ 独立检查长度, 枚举, 字符和范围. 校验失败回复 success=0, 不修改已接收配置; 成功回复空 result. TS 检查成功 result 为空, 普通拒绝或异常确认均不触发自动重发或回滚.
 
@@ -123,7 +116,7 @@ triggerKey 与共享 serializer 一致, 匹配 `[A-Za-z][A-Za-z0-9]{0,63}`, 并�
 - WH_MOUSE_LL 记录鼠标移动的物理坐标; WH_KEYBOARD_LL 使用 scanCode 和 extended 标志区分物理键, 少量特殊键按 virtualKey 识别. 钩子始终 CallNextHookEx, 不屏蔽键鼠操作, 不做绘制或外部 I/O. 控件启用时读取按键当前状态, 后续由键盘事件维护 hold 状态.
 - 时间戳基于 steady_clock, 以最多 250Hz 记录轨迹, 历史上限 512 点和 256 粒子. 松开按键只停止发射, 尾迹按配置持续时间自然消失; 再次按下开始独立笔画, 不连接旧尾迹. 粒子沿运动发射并随时间偏移, 开关关闭时清空粒子.
 - 主线程设置 per-monitor DPI awareness, 创建 layered, transparent, topmost, toolwindow, noactivate 的透明窗口. GDI+ 在预乘 alpha DIB 中绘制抗锯齿轨迹和粒子, 通过 UpdateLayeredWindow 呈现. 根据轨迹包围盒和虚拟桌面裁剪, 支持负坐标, 不使用全屏不透明背景. 按 64 像素块对齐位图尺寸, 最大 64M 像素, 无可见历史时隐藏窗口.
-- 颜色, 宽度, 持续时间, 透明度, 触发模式和粒子开关使用现有完整配置, 不新增协议. 正常停用或服务析构时在主线程卸载钩子, 销毁窗口和定时器. 启动错误直接回复失败; 消息循环或绘制异常记录 stderr 并非零退出, 不重启或切换备用绘制路径.
+- 正常停用或服务析构时在主线程卸载钩子, 销毁窗口和定时器. 启动错误直接回复失败. `ddwin_msg_loop` 在 GetMessage 返回 -1 时继续取消息, 不读取退出码. 管道未完成时循环提前结束或绘制异常仍记录 stderr 并非零退出.
 - 本实现是独立编写的 Win32/GDI+ 代码, 仅查阅 oink 的轨迹概念, 未引入其源码或依赖. 非提权进程不覆盖 UAC 安全桌面, 不保证独占全屏覆盖; 混合 DPI 多屏切换仍需人工验证.
 
 ## 鼠标抓取

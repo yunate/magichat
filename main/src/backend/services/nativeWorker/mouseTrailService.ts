@@ -11,6 +11,10 @@ export class MouseTrailService extends NativeWorkerFeatureService {
     return this._config.shouldForceUac;
   }
 
+  public override getConfigRequest(): { id: NativeWorkerMessageId; message: Buffer } {
+    return { id: NativeWorkerMessageId.MOUSE_TRAIL_UPDATE_CONFIG, message: this._encodeConfig(this._config) };
+  }
+
   public async applyConfig(config: MouseTrailConfig): Promise<void> {
     const snapshot = structuredClone(config);
     this._config = snapshot;
@@ -21,19 +25,8 @@ export class MouseTrailService extends NativeWorkerFeatureService {
   }
 
   private _encodeConfig(snapshot: MouseTrailConfig): Buffer {
-    const config = mouseTrailConfigSerializer.fromValue(snapshot);
-    const key = Buffer.from(config.triggerKey, "ascii");
-    const message = Buffer.alloc(20 + key.length);
-    message[0] = Number(config.isEnabled);
-    message[1] = config.triggerMode === "always" ? 1 : 0;
-    message[2] = Number(config.hasParticles);
-    message[3] = key.length;
-    message.writeUInt32LE(Number.parseInt(config.color.slice(1), 16), 4);
-    message.writeUInt32LE(config.width, 8);
-    message.writeUInt32LE(config.duration, 12);
-    message.writeUInt32LE(config.opacity, 16);
-    key.copy(message, 20);
-    return message;
+    const { shouldForceUac: _shouldForceUac, ...config } = mouseTrailConfigSerializer.fromValue(snapshot);
+    return Buffer.from(JSON.stringify(config), "utf8");
   }
 
   private _config = mouseTrailConfigSerializer.getDefault();

@@ -1,25 +1,56 @@
 #pragma once
 
 #include "../workerProtocol.h"
+#include <ddbase/dddef.h>
 #include <string>
+#include <optional>
 
 namespace magichat::nativeWorker::desktopOverlay {
 
-enum class TriggerMode : std::uint8_t { HOLD = 0, ALWAYS = 1 };
+enum class TriggerMode : dd::u8 { HOLD, ALWAYS };
 
 struct MouseTrailConfig {
+  static MouseTrailConfig parseConfig(const std::string& text);
+
   bool isEnabled;
   TriggerMode triggerMode;
   std::string triggerKey;
-  std::uint32_t color;
-  std::uint32_t width;
-  std::uint32_t duration;
-  std::uint32_t opacity;
+  dd::u32 color;
+  dd::u32 width;
+  dd::u32 duration;
+  dd::u32 opacity;
   bool hasParticles;
+
+private:
+  struct Data;
+  static MouseTrailConfig _toConfig(const Data& data);
+};
+
+enum class DrawButton : dd::u8 { LEFT, RIGHT, BOTH };
+
+struct BoardConfig {
+  static BoardConfig parseConfig(const std::string& text);
+
+  std::string wakeKey;
+  DrawButton drawButton;
+  dd::u32 color;
+  dd::u32 width;
+  dd::u32 opacity;
+
+private:
+  struct Data;
+  static BoardConfig _toConfig(const Data& data);
 };
 
 struct Config {
-  MouseTrailConfig mouseTrailConfig;
+  MouseTrailConfig mouseTrailConfig{};
+  std::optional<BoardConfig> boardConfig;
 };
+
+struct WindowConfig {
+  bool isTransparent = true;
+};
+
+Config decodeConfig(MessageId id, const std::string& text, const Config& current);
 
 }

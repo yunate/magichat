@@ -4,21 +4,23 @@
 #include "desktopOverlay/desktopOverlayService.h"
 #include <string>
 
-namespace magichat::nativeWorker {
+namespace magichat::native {
+class PipeSocket;
+}
 
-class WorkerConnection;
+namespace magichat::nativeWorker {
 
 class NativeWorkerService {
 public:
   explicit NativeWorkerService(std::string token);
   DesktopOverlayService& getDesktopOverlayService();
-  Bytes onMessage(MessageId id, const Bytes& message, const WorkerConnection& connection);
+  std::string onMessage(MessageId id, const std::string& message, const native::PipeSocket& socket);
   bool shouldExit() const;
 
 private:
-  Bytes handleInit(const Bytes& message, const WorkerConnection& connection);
-  Bytes handleShutdown(const Bytes& message);
-  void sendHello(const WorkerConnection& connection) const;
+  std::string _handleInit(const std::string& message, const native::PipeSocket& socket);
+  std::string _handleShutdown(const std::string& message);
+  void _sendHello(const native::PipeSocket& socket) const;
 
   std::string _token;
   DesktopOverlayService _desktopOverlayService;

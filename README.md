@@ -30,7 +30,7 @@
 
 单个 job 使用 `release` Environment, 分支限制和审批由该环境的设置控制.
 
-发布直接使用同一 job 中 `package.bat` 的输出, 由 `publish.bat` 发布 EXE 到 GitHub `ddmagichat/magichat-release` 的 `latest`. 发布时拒绝降版本并覆盖同名附件, 发布成功后删除其他版本附件, 旧 Release 和 tag. 不希望执行上述覆盖和清理时不要运行发布入口.
+发布直接使用同一 job 中 `package.bat` 的输出, 由 `publish.bat` 发布 EXE 到 GitHub `ddmagichat/magichat-release` 的 `latest`. 本地安装包保留版本号, 发布时复制为固定附件名 `MagicHat.Setup.exe`, 下载链接固定为 https://github.com/ddmagichat/magichat-release/releases/download/latest/MagicHat.Setup.exe . Release 标题仍保留版本号, 供在线更新判断版本. 发布时拒绝降版本并覆盖同名附件, 发布成功后删除其他附件, 旧 Release 和 tag. 不希望执行上述覆盖和清理时不要运行发布入口. 仅识别带版本附件名的旧客户端需要手动安装一次新版, 才能使用固定附件名更新.
 
 `publish.bat` 保持原有登录行为, 认证失败时仍可能进入网页登录分支. CI 不适合交互登录, 请在运行前确认发布令牌有效. 不要将令牌写入 YAML, 提交到仓库或发到聊天中.
 

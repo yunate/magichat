@@ -23,6 +23,7 @@ public:
   BYTE* pixels() const { return static_cast<BYTE*>(_bits); }
   void clear();
   void withGraphics(const std::function<void(Gdiplus::Graphics&)>& draw);
+  void composite(const Surface& source, const RECT& rect);
   void updateToWindow(HWND window, const POINT& position, const RECT& dirtyRect);
 
 private:

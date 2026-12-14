@@ -1,5 +1,5 @@
 #include "nativeWorkerService.h"
-#include "workerConnection.h"
+#include "pipeSocket.h"
 
 #include <windows.h>
 #include <stdexcept>
@@ -14,12 +14,12 @@ DesktopOverlayService& NativeWorkerService::getDesktopOverlayService() {
   return _desktopOverlayService;
 }
 
-Bytes NativeWorkerService::onMessage(MessageId id, const Bytes& message, const WorkerConnection& connection) {
+std::string NativeWorkerService::onMessage(MessageId id, const std::string& message, const native::PipeSocket& socket) {
   switch (id) {
     case MessageId::INIT:
-      return handleInit(message, connection);
+      return _handleInit(message, socket);
     case MessageId::SHUTDOWN:
-      return handleShutdown(message);
+      return _handleShutdown(message);
     default:
       break;
   }
@@ -36,19 +36,17 @@ Bytes NativeWorkerService::onMessage(MessageId id, const Bytes& message, const W
   throw std::runtime_error("Unknown native worker message ID.");
 }
 
-Bytes NativeWorkerService::handleInit(const Bytes& message, const WorkerConnection& connection) {
+std::string NativeWorkerService::_handleInit(const std::string& message, const native::PipeSocket& socket) {
   if (_isInitialized || !message.empty()) {
     throw std::runtime_error("Worker initialization rejected.");
   }
-  sendHello(connection);
-  Bytes result;
-  appendUInt32(result, GetCurrentProcessId());
-  result.insert(result.end(), _token.begin(), _token.end());
+  _sendHello(socket);
+  auto result = encodeUInt32(GetCurrentProcessId()) + _token;
   _isInitialized = true;
   return result;
 }
 
-Bytes NativeWorkerService::handleShutdown(const Bytes& message) {
+std::string NativeWorkerService::_handleShutdown(const std::string& message) {
   if (!_isInitialized) throw std::runtime_error("Worker is not initialized.");
   if (!message.empty()) throw std::runtime_error("Shutdown message must be empty.");
   _shouldExit = true;
@@ -59,16 +57,15 @@ bool NativeWorkerService::shouldExit() const {
   return _shouldExit;
 }
 
-void NativeWorkerService::sendHello(const WorkerConnection& connection) const {
-  const auto id = static_cast<std::uint32_t>(HostMessageId::HELLO);
-  connection.send(id, {});
-  const auto packet = connection.receive();
-  if (packet.size() < 5 || readUInt32(packet, 0) != id || packet[4] > 1) {
+void NativeWorkerService::_sendHello(const native::PipeSocket& socket) const {
+  const auto id = static_cast<dd::u32>(HostMessageId::HELLO);
+  socket.send(encodeUInt32(id));
+  const auto packet = socket.receive();
+  if (packet.size() < 5 || readMessageId(packet) != id || (packet[4] != 0 && packet[4] != 1)) {
     throw std::runtime_error("Invalid host hello response.");
   }
   if (packet[4] == 0) throw std::runtime_error("Host rejected hello request.");
-  const std::string result(packet.begin() + 5, packet.end());
-  if (result != "hello") throw std::runtime_error("Unexpected host hello result.");
+  if (packet.compare(5, std::string::npos, "hello") != 0) throw std::runtime_error("Unexpected host hello result.");
 }
 
 }

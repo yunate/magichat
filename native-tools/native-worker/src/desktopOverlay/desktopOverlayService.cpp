@@ -2,93 +2,70 @@
 #include "llHookInputCapture.h"
 #include "render.h"
 #include "mouseTraceDrawer.h"
+#include "boardDrawer.h"
+#include "ddbase/windows/ddmoudle_utils.h"
 
-#include <algorithm>
 #include <cstdlib>
 #include <exception>
 #include <iostream>
-#include <stdexcept>
 #include <utility>
 
 namespace magichat::nativeWorker {
 
-DesktopOverlayService::DesktopOverlayService() = default;
-DesktopOverlayService::~DesktopOverlayService() { releaseResources(); }
+DesktopOverlayService::DesktopOverlayService() : ddnative_window(L"MagicHat Desktop Overlay") {}
+DesktopOverlayService::~DesktopOverlayService() { _releaseResources(); }
 
-std::optional<Bytes> DesktopOverlayService::onMessage(MessageId id, const Bytes& message) {
-  if (id == MessageId::MOUSE_TRAIL_UPDATE_CONFIG) {
-    return handleUpdateConfig(message);
-  }
-
-  return std::nullopt;
-}
-
-Bytes DesktopOverlayService::handleUpdateConfig(const Bytes& message) {
-  auto config = decodeConfig(message);
-  if (config.mouseTrailConfig.isEnabled) {
-    if (_window != nullptr) {
-      apply(config);
-    } else {
-      createResources(config);
-    }
+std::optional<std::string> DesktopOverlayService::onMessage(MessageId id, const std::string& message) {
+  if (id != MessageId::MOUSE_TRAIL_UPDATE_CONFIG && id != MessageId::DESKTOP_BOARD_UPDATE_CONFIG) return std::nullopt;
+  auto config = desktopOverlay::decodeConfig(id, message, _config);
+  if (config.mouseTrailConfig.isEnabled || config.boardConfig) {
+    if (m_hWnd) _renderer->apply(config);
+    else _createResources(config);
   } else {
-    releaseResources();
+    _releaseResources();
   }
-  return {};
+  _config = std::move(config);
+  return std::string{};
 }
 
-void DesktopOverlayService::createResources(const desktopOverlay::Config& config) {
+bool DesktopOverlayService::init_window() {
+  if (m_hWnd) return true;
+  if (!register_window_class()) return false;
+  m_hWnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+    get_class_name(), m_title.c_str(), WS_POPUP, 0, 0, 1, 1,
+    nullptr, nullptr, dd::ddmoudle_utils::get_moudleW(), this);
+  return m_hWnd != nullptr;
+}
+
+void DesktopOverlayService::_createResources(const desktopOverlay::Config& config) {
   try {
     _renderer = std::make_unique<desktopOverlay::Render>();
+    _renderer->addDrawer(std::make_unique<desktopOverlay::BoardDrawer>(config, *_renderer, *this));
     _renderer->addDrawer(std::make_unique<desktopOverlay::MouseTraceDrawer>(config));
+    native::requireWindows(init_window(), "Create desktop overlay window");
+    native::requireWindows(SetTimer(m_hWnd, 1, 10, nullptr) != 0, "Start desktop overlay frame timer");
     _input = std::make_unique<desktopOverlay::LLHookInputCapture>(
-      [this](const desktopOverlay::MouseEvent& event) { _renderer->onMouseEvent(event); },
+      [this](const desktopOverlay::MouseEvent& event) { return _renderer->onMouseEvent(event); },
       [this](const desktopOverlay::KeyboardEvent& input) { _renderer->onKeyboardEvent(input); },
-      [this] { fail(); });
-    registerWindowClass();
-    createOverlayWindow();
-    native::requireWindows(SetTimer(_window.get(), 1, 10, nullptr) != 0,
-      "Start desktop overlay frame timer");
+      [this] { _fail(); });
   } catch (...) {
-    releaseResources();
+    _releaseResources();
     throw;
   }
 }
 
-void DesktopOverlayService::registerWindowClass() {
-  _windowClassName = L"MagicHat.DesktopOverlay." + std::to_wstring(GetCurrentThreadId());
-  WNDCLASSEXW description{};
-  description.cbSize = sizeof(description);
-  description.lpfnWndProc = windowProc;
-  description.hInstance = GetModuleHandleW(nullptr);
-  description.lpszClassName = _windowClassName.c_str();
-  _windowClass.reset(RegisterClassExW(&description), description.hInstance);
-  native::requireWindows(_windowClass.get() != 0, "Register desktop overlay window class");
-}
-
-void DesktopOverlayService::createOverlayWindow() {
-  _window.reset(CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-    _windowClassName.c_str(), L"MagicHat Desktop Overlay", WS_POPUP, 0, 0, 1, 1,
-    nullptr, nullptr, GetModuleHandleW(nullptr), this));
-  native::requireWindows(_window != nullptr, "Create desktop overlay overlay");
-}
-
-void DesktopOverlayService::releaseResources() {
-  if (_window != nullptr) KillTimer(_window.get(), 1);
+void DesktopOverlayService::_releaseResources() {
+  if (m_hWnd) KillTimer(m_hWnd, 1);
   _input.reset();
-  _window.reset();
-  _windowClass.reset();
-  _windowClassName.clear();
+  if (m_hWnd) DestroyWindow(m_hWnd);
   _renderer.reset();
+  _windowConfig = {};
+  _hasInputSurface = false;
 }
 
-void DesktopOverlayService::apply(const desktopOverlay::Config& config) {
-  _renderer->apply(config);
-}
-
-void DesktopOverlayService::fail() {
+void DesktopOverlayService::_fail() {
   const auto error = std::current_exception();
-  releaseResources();
+  _releaseResources();
   try { std::rethrow_exception(error); }
   catch (const std::exception& cause) {
     std::cerr << "Desktop overlay runtime failed: " << cause.what() << '\n';
@@ -98,78 +75,74 @@ void DesktopOverlayService::fail() {
   std::_Exit(EXIT_FAILURE);
 }
 
-void DesktopOverlayService::draw() {
-  _renderer->draw(_window.get());
+void DesktopOverlayService::_draw() {
+  _renderer->draw(m_hWnd);
+  _applyWindowConfig();
 }
 
-LRESULT CALLBACK DesktopOverlayService::windowProc(HWND window, UINT message, WPARAM word, LPARAM data) {
-  if (message == WM_NCCREATE) {
-    const auto* creation = reinterpret_cast<const CREATESTRUCTW*>(data);
-    SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(creation->lpCreateParams));
+void DesktopOverlayService::setWindowConfig(const desktopOverlay::WindowConfig& config) {
+  _windowConfig = config;
+  if (config.isTransparent) {
+    _hasInputSurface = false;
+    if (m_hWnd) _applyWindowConfig();
   }
+}
 
-  auto* service = reinterpret_cast<DesktopOverlayService*>(GetWindowLongPtrW(window, GWLP_USERDATA));
-  if (message == WM_NCHITTEST) return HTTRANSPARENT;
-  if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
-  if (message == WM_ERASEBKGND) return 1;
-  if (message == WM_PAINT) { ValidateRect(window, nullptr); return 0; }
-  if ((message == WM_DISPLAYCHANGE || message == WM_DPICHANGED) && service != nullptr) {
-    if (service->_renderer != nullptr) service->_renderer->updateDisplayBounds();
-    return 0;
-  }
-  if (message == WM_CLOSE && service != nullptr) {
-    service->releaseResources();
-    return 0;
-  }
+bool DesktopOverlayService::hasInputSurface() const { return _hasInputSurface; }
 
-  if (message == WM_TIMER && word == 1 && service != nullptr && service->_renderer != nullptr) {
-    try {
-      service->draw();
-    } catch (...) {
-      service->fail();
+void DesktopOverlayService::_applyWindowConfig() {
+  const auto style = GetWindowLongPtrW(m_hWnd, GWL_EXSTYLE);
+  const auto nextStyle = _windowConfig.isTransparent ? style | WS_EX_TRANSPARENT : style & ~static_cast<LONG_PTR>(WS_EX_TRANSPARENT);
+  if (nextStyle != style) {
+    native::requireWindows(SetWindowLongPtrW(m_hWnd, GWL_EXSTYLE, nextStyle) != 0,
+      "Update desktop overlay input style");
+  }
+  _hasInputSurface = !_windowConfig.isTransparent;
+}
+
+bool DesktopOverlayService::win_proc(HWND window, UINT message, WPARAM word, LPARAM data, LRESULT& result) {
+  result = 0;
+  if (_hasInputSurface && message >= WM_MOUSEFIRST && message <= WM_MOUSELAST) return true;
+  try {
+    switch (message) {
+      case WM_NCHITTEST:
+        result = _hasInputSurface ? HTCLIENT : HTTRANSPARENT;
+        return true;
+      case WM_SETCURSOR:
+        if (LOWORD(data) != HTCLIENT) return false;
+        SetCursor(LoadCursorW(nullptr, IDC_CROSS));
+        result = TRUE;
+        return true;
+      case WM_MOUSEACTIVATE:
+        result = MA_NOACTIVATE;
+        return true;
+      case WM_ERASEBKGND:
+        result = 1;
+        return true;
+      case WM_PAINT:
+        ValidateRect(window, nullptr);
+        return true;
+      case WM_DISPLAYCHANGE:
+      case WM_DPICHANGED:
+        if (_renderer) _renderer->updateDisplayBounds();
+        return true;
+      case WM_CLOSE:
+        _releaseResources();
+        return true;
+      case WM_NCDESTROY:
+        m_hWnd = nullptr;
+        return false;
+      case WM_TIMER:
+        if (word != 1 || !_renderer) return false;
+        _draw();
+        return true;
+      default:
+        return false;
     }
-    return 0;
+  } catch (...) {
+    _fail();
+    return true;
   }
-  return DefWindowProcW(window, message, word, data);
 }
 
-desktopOverlay::Config DesktopOverlayService::decodeConfig(const Bytes& message) {
-  constexpr std::size_t HEADER_LENGTH = 20;
-  if (message.size() < HEADER_LENGTH + 1) {
-    throw std::runtime_error("Incomplete desktop overlay configuration.");
-  }
-  const auto keyLength = static_cast<std::size_t>(message[3]);
-  if (message[0] > 1 || message[1] > 1 || message[2] > 1
-      || keyLength == 0 || keyLength > 64 || message.size() != HEADER_LENGTH + keyLength) {
-    throw std::runtime_error("Invalid desktop overlay configuration header.");
-  }
-  std::string triggerKey(message.begin() + HEADER_LENGTH, message.end());
-  const auto isLetter = [](char character) {
-    return (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z');
-  };
-  if (!isLetter(triggerKey.front()) || triggerKey == "Unidentified"
-      || !std::all_of(triggerKey.begin(), triggerKey.end(), [&](char character) {
-        return isLetter(character) || (character >= '0' && character <= '9');
-      })) {
-    throw std::runtime_error("Invalid desktop overlay physical key code.");
-  }
-  const auto color = readUInt32(message, 4);
-  const auto width = readUInt32(message, 8);
-  const auto duration = readUInt32(message, 12);
-  const auto opacity = readUInt32(message, 16);
-  if (color > 0xffffff || width < 1 || width > 24
-      || duration < 100 || duration > 2000 || opacity < 10 || opacity > 100) {
-    throw std::runtime_error("Invalid desktop overlay appearance configuration.");
-  }
-  return {{
-    message[0] != 0,
-    static_cast<desktopOverlay::TriggerMode>(message[1]),
-    std::move(triggerKey),
-    color,
-    width,
-    duration,
-    opacity,
-    message[2] != 0,
-  }};
-}
 }

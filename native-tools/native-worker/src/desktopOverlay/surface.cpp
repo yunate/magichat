@@ -70,4 +70,13 @@ void Surface::updateToWindow(HWND window, const POINT& position, const RECT& dir
   _hasPresented = true;
 }
 
+void Surface::composite(const Surface& source, const RECT& rect) {
+  if (IsRectEmpty(&rect)) return;
+  withGraphics([&](Gdiplus::Graphics& graphics) {
+    requireGraphics(graphics.DrawImage(source._graphicsBitmap.get(),
+      Gdiplus::Rect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top),
+      rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, Gdiplus::UnitPixel));
+  });
+}
+
 }

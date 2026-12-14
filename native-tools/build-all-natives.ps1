@@ -124,6 +124,14 @@ try {
     if ($projects.Count -ne 1) {
       throw "Native project was not found or is duplicated: $selectedProject"
     }
+    if ($BuildProject -ne "" -and $projects[0].inputPaths -contains "vendor/dd/bin/Release_x64/ddbase.lib") {
+      $projects = @($manifest.projects | Where-Object { $_.name -eq "ddbase" }) + $projects
+    }
+  }
+
+  if ($CheckProject -eq "" -and $env:MAGICHAT_DD_SYNCED -ne "1") {
+    & (Join-Path $PSScriptRoot "vendor\update-dd.bat")
+    if ($LASTEXITCODE -ne 0) { throw "Failed to update dd from main." }
   }
 
   foreach ($project in $projects) {
@@ -157,7 +165,13 @@ try {
 
     Write-Host "[native] Building $($project.name)..."
     $global:LASTEXITCODE = 0
-    & $buildScript
+    $previousSync = $env:MAGICHAT_DD_SYNCED
+    try {
+      $env:MAGICHAT_DD_SYNCED = "1"
+      & $buildScript
+    } finally {
+      $env:MAGICHAT_DD_SYNCED = $previousSync
+    }
     if ($LASTEXITCODE -ne 0) {
       throw "Native build failed for $($project.name) with exit code $LASTEXITCODE."
     }

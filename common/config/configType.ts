@@ -1,4 +1,5 @@
 import type { ISerializer, SerializerValue } from "../serializer";
+import { DESKTOP_BOARD_CONFIG_KEY, desktopBoardConfigSerializer } from "./desktopBoard";
 import { MOUSE_TRAIL_CONFIG_KEY, mouseTrailConfigSerializer } from "./mouseTrail";
 import {
   COMMAND_CONFIG_KEY,
@@ -22,6 +23,7 @@ import {
 } from "./update";
 
 const _CONFIG_TYPE_REGISTRY = {
+  [DESKTOP_BOARD_CONFIG_KEY]: desktopBoardConfigSerializer,
   [MOUSE_TRAIL_CONFIG_KEY]: mouseTrailConfigSerializer,
   [COMMAND_CONFIG_KEY]: commandConfigSerializer,
   [GLOBAL_CONFIG_KEY]: globalConfigSerializer,

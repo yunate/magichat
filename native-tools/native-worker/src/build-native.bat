@@ -17,9 +17,10 @@ cl.exe /nologo /std:c++20 /O2 /EHsc /utf-8 /MT /W4 /WX /DUNICODE /D_UNICODE ^
   "%~dp0..\..\common\src\pipeSocket.cpp" ^
   "%~dp0desktopOverlay\config.cpp" "%~dp0desktopOverlay\desktopOverlayService.cpp" ^
   "%~dp0desktopOverlay\llHookInputCapture.cpp" "%~dp0desktopOverlay\surface.cpp" ^
-  "%~dp0desktopOverlay\render.cpp" "%~dp0desktopOverlay\mouseTraceDrawer.cpp" "%~dp0desktopOverlay\boardDrawer.cpp" ^
+  "%~dp0desktopOverlay\render.cpp" "%~dp0desktopOverlay\mouseTraceDrawer.cpp" "%~dp0desktopOverlay\boardDrawer\boardDrawer.cpp" ^
+  "%~dp0desktopOverlay\boardDrawer\penDrawer.cpp" "%~dp0desktopOverlay\boardDrawer\rectangleDrawer.cpp" ^
   /link /INCREMENTAL:NO "%DD_ROOT%\bin\Release_x64\ddwin.lib" "%MAGICHAT_DDBASE_LIB%" user32.lib gdi32.lib gdiplus.lib advapi32.lib shell32.lib
 if errorlevel 1 exit /b 1
-for %%F in (index app messageWindow pipeSocket nativeWorkerService config desktopOverlayService llHookInputCapture surface render mouseTraceDrawer boardDrawer) do del /q "%OUTPUT_DIR%\%%F.obj" 2>nul
+for %%F in (index app messageWindow pipeSocket nativeWorkerService config desktopOverlayService llHookInputCapture surface render mouseTraceDrawer boardDrawer penDrawer rectangleDrawer) do del /q "%OUTPUT_DIR%\%%F.obj" 2>nul
 echo Built %OUTPUT_DIR%\native-worker.exe
 exit /b 0

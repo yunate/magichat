@@ -44,7 +44,7 @@ export class DesktopBoardConfigSerializer extends ISerializer<DesktopBoardConfig
 
   private static readonly _DEFAULT: DesktopBoardConfig = {
     wakeKey: "ControlLeft",
-    drawButton: "left",
+    drawButton: "both",
     color: "#ff6b8e",
     width: 6,
     opacity: 90,

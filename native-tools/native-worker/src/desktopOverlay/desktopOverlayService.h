@@ -30,6 +30,7 @@ private:
   void _fail();
   void _draw();
   void _applyWindowConfig();
+  void _applyCursor();
 
   std::unique_ptr<desktopOverlay::Render> _renderer;
   std::unique_ptr<desktopOverlay::LLHookInputCapture> _input;

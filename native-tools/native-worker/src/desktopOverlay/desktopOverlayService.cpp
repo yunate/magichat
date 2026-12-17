@@ -2,7 +2,7 @@
 #include "llHookInputCapture.h"
 #include "render.h"
 #include "mouseTraceDrawer.h"
-#include "boardDrawer.h"
+#include "boardDrawer/boardDrawer.h"
 #include "ddbase/windows/ddmoudle_utils.h"
 
 #include <cstdlib>
@@ -46,7 +46,7 @@ void DesktopOverlayService::_createResources(const desktopOverlay::Config& confi
     native::requireWindows(SetTimer(m_hWnd, 1, 10, nullptr) != 0, "Start desktop overlay frame timer");
     _input = std::make_unique<desktopOverlay::LLHookInputCapture>(
       [this](const desktopOverlay::MouseEvent& event) { return _renderer->onMouseEvent(event); },
-      [this](const desktopOverlay::KeyboardEvent& input) { _renderer->onKeyboardEvent(input); },
+      [this](const desktopOverlay::KeyboardEvent& input) { return _renderer->onKeyboardEvent(input); },
       [this] { _fail(); });
   } catch (...) {
     _releaseResources();
@@ -55,11 +55,13 @@ void DesktopOverlayService::_createResources(const desktopOverlay::Config& confi
 }
 
 void DesktopOverlayService::_releaseResources() {
+  const auto previousCursor = _windowConfig.cursor;
+  _windowConfig = {};
+  if (previousCursor != _windowConfig.cursor) _applyCursor();
   if (m_hWnd) KillTimer(m_hWnd, 1);
   _input.reset();
   if (m_hWnd) DestroyWindow(m_hWnd);
   _renderer.reset();
-  _windowConfig = {};
   _hasInputSurface = false;
 }
 
@@ -81,14 +83,20 @@ void DesktopOverlayService::_draw() {
 }
 
 void DesktopOverlayService::setWindowConfig(const desktopOverlay::WindowConfig& config) {
+  const bool hasCursorChanged = _windowConfig.cursor != config.cursor;
   _windowConfig = config;
   if (config.isTransparent) {
     _hasInputSurface = false;
     if (m_hWnd) _applyWindowConfig();
   }
+  if (hasCursorChanged && m_hWnd) _applyCursor();
 }
 
 bool DesktopOverlayService::hasInputSurface() const { return _hasInputSurface; }
+
+void DesktopOverlayService::_applyCursor() {
+  SetCursor(_windowConfig.cursor);
+}
 
 void DesktopOverlayService::_applyWindowConfig() {
   const auto style = GetWindowLongPtrW(m_hWnd, GWL_EXSTYLE);
@@ -110,7 +118,7 @@ bool DesktopOverlayService::win_proc(HWND window, UINT message, WPARAM word, LPA
         return true;
       case WM_SETCURSOR:
         if (LOWORD(data) != HTCLIENT) return false;
-        SetCursor(LoadCursorW(nullptr, IDC_CROSS));
+        _applyCursor();
         result = TRUE;
         return true;
       case WM_MOUSEACTIVATE:

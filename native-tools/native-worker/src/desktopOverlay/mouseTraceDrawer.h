@@ -12,7 +12,7 @@ public:
   explicit MouseTraceDrawer(const Config& config);
   void apply(const Config& config) override;
   bool onMouseEvent(const MouseEvent& event) override;
-  void onKeyboardEvent(const KeyboardEvent& input) override;
+  bool onKeyboardEvent(const KeyboardEvent& input) override;
   void onDisplayBoundsChange(const RECT& bounds) override;
   bool isDirty() const override;
   RECT draw(Surface& surface) override;

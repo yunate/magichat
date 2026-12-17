@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../workerProtocol.h"
+#include "windowsResources.h"
 #include <ddbase/dddef.h>
 #include <string>
 #include <optional>
@@ -49,6 +50,8 @@ struct Config {
 
 struct WindowConfig {
   bool isTransparent = true;
+  // Borrowed from the system or a board operation; keep valid until this configuration is replaced.
+  HCURSOR cursor = LoadCursorW(nullptr, IDC_ARROW);
 };
 
 Config decodeConfig(MessageId id, const std::string& text, const Config& current);

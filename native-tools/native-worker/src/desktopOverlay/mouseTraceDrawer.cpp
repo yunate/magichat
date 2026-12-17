@@ -84,13 +84,14 @@ bool MouseTraceDrawer::onMouseEvent(const MouseEvent& event) {
   return false;
 }
 
-void MouseTraceDrawer::onKeyboardEvent(const KeyboardEvent& input) {
-  if (_config.triggerMode != TriggerMode::HOLD) return;
+bool MouseTraceDrawer::onKeyboardEvent(const KeyboardEvent& input) {
+  if (_config.triggerMode != TriggerMode::HOLD) return false;
   const bool matches = _key.scanCode == 0 ? input.virtualKey == _key.virtualKey
     : input.scanCode == _key.scanCode && input.isExtended == _key.isExtended;
-  if (!matches) return;
+  if (!matches) return false;
   _isHeld = input.isDown;
   if (!_isHeld) _hasActiveStroke = false;
+  return false;
 }
 
 void MouseTraceDrawer::onDisplayBoundsChange(const RECT&) {

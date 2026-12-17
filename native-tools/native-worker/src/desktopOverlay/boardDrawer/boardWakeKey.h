@@ -1,6 +1,6 @@
 #pragma once
 
-#include "llHookInputCapture.h"
+#include "../llHookInputCapture.h"
 #include <array>
 
 namespace magichat::nativeWorker::desktopOverlay {
@@ -14,7 +14,7 @@ public:
 
   void resetSequence() { _hasPreviousPress = false; }
 
-  bool onKeyboardEvent(const KeyboardEvent& event, bool isActive, ULONGLONG now) {
+  bool onKeyboardEvent(const KeyboardEvent& event, ULONGLONG now) {
     const auto index = event.scanCode != 0
       ? (event.scanCode & 0xffu) + (event.isExtended ? 256u : 0u)
       : 512u + (event.virtualKey & 0xffu);
@@ -23,7 +23,7 @@ public:
     if (!event.isDown || wasDown) return false;
     const bool matches = _key.scanCode == 0 ? event.virtualKey == _key.virtualKey
       : event.scanCode == _key.scanCode && event.isExtended == _key.isExtended;
-    if (matches && (isActive || (_hasPreviousPress && _previousKeyIndex == index && now - _previousPressTime < 300))) {
+    if (matches && _hasPreviousPress && _previousKeyIndex == index && now - _previousPressTime < 300) {
       resetSequence();
       return true;
     }

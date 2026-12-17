@@ -36,7 +36,7 @@ class LLHookInputCapture {
 public:
   LLHookInputCapture(
     std::function<bool(const MouseEvent&)> onMouseEvent,
-    std::function<void(const KeyboardEvent&)> onKeyboardEvent,
+    std::function<bool(const KeyboardEvent&)> onKeyboardEvent,
     std::function<void()> onError
   );
   ~LLHookInputCapture();
@@ -47,7 +47,7 @@ private:
 
   inline static thread_local LLHookInputCapture* _current = nullptr;
   std::function<bool(const MouseEvent&)> _onMouseEvent;
-  std::function<void(const KeyboardEvent&)> _onKeyboardEvent;
+  std::function<bool(const KeyboardEvent&)> _onKeyboardEvent;
   std::function<void()> _onError;
   native::OwnedHook _mouseHook;
   native::OwnedHook _keyboardHook;

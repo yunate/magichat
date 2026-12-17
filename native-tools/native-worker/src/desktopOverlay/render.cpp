@@ -59,11 +59,12 @@ bool Render::onMouseEvent(const MouseEvent& event) {
   return false;
 }
 
-void Render::onKeyboardEvent(const KeyboardEvent& event) {
+bool Render::onKeyboardEvent(const KeyboardEvent& event) {
   for (const auto& drawer : _drawers) {
     if (_exclusiveDrawer != nullptr && drawer.get() != _exclusiveDrawer) continue;
-    drawer->onKeyboardEvent(event);
+    if (drawer->onKeyboardEvent(event)) return true;
   }
+  return false;
 }
 
 void Render::showWindow(HWND window, bool isVisible) {

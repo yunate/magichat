@@ -16,7 +16,7 @@ public:
   void setExclusiveDrawer(IDrawer* drawer);
   void apply(const Config& config);
   bool onMouseEvent(const MouseEvent& event);
-  void onKeyboardEvent(const KeyboardEvent& input);
+  bool onKeyboardEvent(const KeyboardEvent& input);
   bool updateDisplayBounds();
   void draw(HWND window);
 

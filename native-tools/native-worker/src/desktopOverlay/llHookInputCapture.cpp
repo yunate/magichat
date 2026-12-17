@@ -65,7 +65,7 @@ PhysicalKey physicalKey(std::string_view code) {
 
 LLHookInputCapture::LLHookInputCapture(
   std::function<bool(const MouseEvent&)> onMouseEvent,
-  std::function<void(const KeyboardEvent&)> onKeyboardEvent,
+  std::function<bool(const KeyboardEvent&)> onKeyboardEvent,
   std::function<void()> onError
 )
   : _onMouseEvent(std::move(onMouseEvent)), _onKeyboardEvent(std::move(onKeyboardEvent)), _onError(std::move(onError)) {
@@ -115,7 +115,7 @@ LRESULT CALLBACK LLHookInputCapture::keyboardProcedure(int code, WPARAM message,
       const auto& input = *reinterpret_cast<const KBDLLHOOKSTRUCT*>(data);
       const KeyboardEvent keyboard{input.scanCode, input.vkCode, (input.flags & LLKHF_EXTENDED) != 0,
         message == WM_KEYDOWN || message == WM_SYSKEYDOWN};
-      _current->_onKeyboardEvent(keyboard);
+      if (_current->_onKeyboardEvent(keyboard)) return 1;
     } catch (...) { _current->_onError(); }
   }
   return CallNextHookEx(nullptr, code, message, data);

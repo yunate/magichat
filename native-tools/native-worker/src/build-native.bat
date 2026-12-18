@@ -15,12 +15,16 @@ cl.exe /nologo /std:c++20 /O2 /EHsc /utf-8 /MT /W4 /WX /DUNICODE /D_UNICODE ^
   /Fo:"%OUTPUT_DIR%\\" /Fe:"%OUTPUT_DIR%\native-worker.exe" ^
   "%~dp0index.cpp" "%~dp0app.cpp" "%~dp0messageWindow.cpp" "%~dp0nativeWorkerService.cpp" ^
   "%~dp0..\..\common\src\pipeSocket.cpp" ^
-  "%~dp0desktopOverlay\config.cpp" "%~dp0desktopOverlay\desktopOverlayService.cpp" ^
-  "%~dp0desktopOverlay\llHookInputCapture.cpp" "%~dp0desktopOverlay\surface.cpp" ^
-  "%~dp0desktopOverlay\render.cpp" "%~dp0desktopOverlay\mouseTraceDrawer.cpp" "%~dp0desktopOverlay\boardDrawer\boardDrawer.cpp" ^
+  "%~dp0desktopOverlay\desktopOverlayService.cpp" ^
+  "%~dp0desktopOverlay\mouseTraceDrawer\mouseTrailConfig.cpp" ^
+  "%~dp0desktopOverlay\boardDrawer\boardConfig.cpp" ^
+  "%~dp0desktopOverlay\boardDrawer\boardWindow.cpp" "%~dp0desktopOverlay\mouseTraceDrawer\mouseTraceWindow.cpp" ^
+  "%~dp0desktopOverlay\graphics\llHookInputCapture.cpp" "%~dp0desktopOverlay\graphics\surface.cpp" ^
+  "%~dp0desktopOverlay\graphics\render.cpp" ^
+  "%~dp0desktopOverlay\mouseTraceDrawer\mouseTraceRender.cpp" "%~dp0desktopOverlay\mouseTraceDrawer\mouseTraceDrawer.cpp" "%~dp0desktopOverlay\boardDrawer\boardRender.cpp" ^
   "%~dp0desktopOverlay\boardDrawer\penDrawer.cpp" "%~dp0desktopOverlay\boardDrawer\rectangleDrawer.cpp" ^
   /link /INCREMENTAL:NO "%DD_ROOT%\bin\Release_x64\ddwin.lib" "%MAGICHAT_DDBASE_LIB%" user32.lib gdi32.lib gdiplus.lib advapi32.lib shell32.lib
 if errorlevel 1 exit /b 1
-for %%F in (index app messageWindow pipeSocket nativeWorkerService config desktopOverlayService llHookInputCapture surface render mouseTraceDrawer boardDrawer penDrawer rectangleDrawer) do del /q "%OUTPUT_DIR%\%%F.obj" 2>nul
+for %%F in (index app messageWindow pipeSocket nativeWorkerService desktopOverlayService mouseTrailConfig boardConfig boardWindow mouseTraceWindow llHookInputCapture surface render mouseTraceRender mouseTraceDrawer boardRender penDrawer rectangleDrawer) do del /q "%OUTPUT_DIR%\%%F.obj" 2>nul
 echo Built %OUTPUT_DIR%\native-worker.exe
 exit /b 0

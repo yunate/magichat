@@ -14,7 +14,7 @@ DesktopOverlayService& NativeWorkerService::getDesktopOverlayService() {
   return _desktopOverlayService;
 }
 
-std::string NativeWorkerService::onMessage(MessageId id, const std::string& message, const native::PipeSocket& socket) {
+std::string NativeWorkerService::onPipeMessage(MessageId id, const std::string& message, const native::PipeSocket& socket) {
   switch (id) {
     case MessageId::INIT:
       return _handleInit(message, socket);
@@ -28,7 +28,7 @@ std::string NativeWorkerService::onMessage(MessageId id, const std::string& mess
     throw std::runtime_error("Worker is not initialized.");
   }
 
-  auto result = getDesktopOverlayService().onMessage(id, message);
+  auto result = getDesktopOverlayService().onPipeMessage(id, message);
   if (result) {
     return std::move(*result);
   }

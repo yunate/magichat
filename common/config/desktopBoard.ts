@@ -3,12 +3,29 @@ import { ValidateUtils } from "../validator";
 
 export const DESKTOP_BOARD_CONFIG_KEY = "desktopBoard";
 
-export type DesktopBoardConfig = {
-  wakeKey: string;
-  drawButton: "left" | "right" | "both";
+export enum BoardOperationType {
+  PENCIL = "pencil",
+  RECTANGLE = "rectangle",
+}
+
+export type BoardButton = "left" | "right";
+
+export type BoardStrokeConfig = {
   color: string;
   width: number;
   opacity: number;
+};
+
+export type PencilConfig = BoardStrokeConfig;
+export type RectangleShape = "rectangle" | "circle" | "ellipse";
+export type RectangleConfig = BoardStrokeConfig & { filled?: boolean; shape?: RectangleShape };
+
+export type DesktopBoardConfig = {
+  wakeKey: string;
+  left: BoardOperationType;
+  right: BoardOperationType;
+  [BoardOperationType.PENCIL]: PencilConfig;
+  [BoardOperationType.RECTANGLE]: RectangleConfig;
 };
 
 export class DesktopBoardConfigSerializer extends ISerializer<DesktopBoardConfig> {
@@ -18,17 +35,41 @@ export class DesktopBoardConfigSerializer extends ISerializer<DesktopBoardConfig
 
   public override validate(value: unknown): asserts value is DesktopBoardConfig {
     ValidateUtils.ensureRecord(value);
-    if (Array.isArray(value)) throw new Error("Desktop board config must be a record.");
-    const expectedKeys = Object.keys(DesktopBoardConfigSerializer._DEFAULT);
-    if (!expectedKeys.every((key) => Object.prototype.hasOwnProperty.call(value, key))) {
-      throw new Error("Desktop board config is missing required properties.");
-    }
+    DesktopBoardConfigSerializer._checkKeys(value, DesktopBoardConfigSerializer._DEFAULT);
     if (typeof value.wakeKey !== "string" || !DesktopBoardConfigSerializer._PHYSICAL_KEY_PATTERN.test(value.wakeKey)) {
       throw new Error("Desktop board wakeKey must be a supported physical key code.");
     }
-    if (value.drawButton !== "left" && value.drawButton !== "right" && value.drawButton !== "both") {
-      throw new Error("Desktop board drawButton must be left, right or both.");
+    DesktopBoardConfigSerializer._validateOperation(value.left);
+    DesktopBoardConfigSerializer._validateOperation(value.right);
+    DesktopBoardConfigSerializer._validateStroke(value.pencil, DesktopBoardConfigSerializer._DEFAULT.pencil);
+    ValidateUtils.ensureRecord(value.rectangle);
+    const { filled, shape, ...stroke } = value.rectangle;
+    if ("shape" in value.rectangle && shape !== "rectangle" && shape !== "circle" && shape !== "ellipse") {
+      throw new Error("Invalid desktop board rectangle shape.");
     }
+    if ("filled" in value.rectangle && typeof filled !== "boolean") {
+      throw new Error("Desktop board rectangle filled must be a boolean.");
+    }
+    DesktopBoardConfigSerializer._validateStroke(stroke, DesktopBoardConfigSerializer._DEFAULT.rectangle);
+  }
+
+  private static _checkKeys(value: object, defaults: object): void {
+    const keys = Object.keys(defaults);
+    if (Array.isArray(value) || Object.keys(value).length !== keys.length
+      || !keys.every((key) => Object.prototype.hasOwnProperty.call(value, key))) {
+      throw new Error("Invalid desktop board configuration fields.");
+    }
+  }
+
+  private static _validateOperation(operation: unknown): void {
+    if (operation !== BoardOperationType.PENCIL && operation !== BoardOperationType.RECTANGLE) {
+      throw new Error("Invalid board operation type.");
+    }
+  }
+
+  private static _validateStroke(value: unknown, defaults: BoardStrokeConfig): void {
+    ValidateUtils.ensureRecord(value);
+    DesktopBoardConfigSerializer._checkKeys(value, defaults);
     if (typeof value.color !== "string" || !/^#[0-9a-f]{6}$/i.test(value.color)) {
       throw new Error("Desktop board color must be a six-digit hex color.");
     }
@@ -44,10 +85,10 @@ export class DesktopBoardConfigSerializer extends ISerializer<DesktopBoardConfig
 
   private static readonly _DEFAULT: DesktopBoardConfig = {
     wakeKey: "ControlLeft",
-    drawButton: "both",
-    color: "#ff6b8e",
-    width: 6,
-    opacity: 90,
+    left: BoardOperationType.PENCIL,
+    right: BoardOperationType.RECTANGLE,
+    pencil: { color: "#ff6b8e", width: 6, opacity: 90 },
+    rectangle: { color: "#ff6b8e", width: 6, opacity: 90 },
   };
   private static readonly _PHYSICAL_KEY_PATTERN = /^(?:Key[A-Z]|Digit[0-9]|F(?:[1-9]|1[0-9]|2[0-4])|(?:Control|Shift|Alt|Meta)(?:Left|Right)|Numpad(?:[0-9]|Add|Subtract|Multiply|Divide|Decimal|Enter|Equal|Comma)|Arrow(?:Up|Down|Left|Right)|Backquote|Backslash|BracketLeft|BracketRight|Comma|Equal|Minus|Period|Quote|Semicolon|Slash|IntlBackslash|IntlRo|IntlYen|Backspace|CapsLock|ContextMenu|Enter|Escape|Space|Tab|Delete|End|Help|Home|Insert|PageDown|PageUp|NumLock|ScrollLock|Pause|PrintScreen)$/;
 }

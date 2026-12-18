@@ -1,6 +1,8 @@
 #pragma once
 
-#include "iDrawer.h"
+#include "../graphics/iDrawer.h"
+#include "../graphics/llHookInputCapture.h"
+#include "mouseTrailConfig.h"
 #include <gdiplus.h>
 #include <cstdint>
 #include <deque>
@@ -9,10 +11,10 @@ namespace magichat::nativeWorker::desktopOverlay {
 
 class MouseTraceDrawer final : public IDrawer {
 public:
-  explicit MouseTraceDrawer(const Config& config);
-  void apply(const Config& config) override;
-  bool onMouseEvent(const MouseEvent& event) override;
-  bool onKeyboardEvent(const KeyboardEvent& input) override;
+  explicit MouseTraceDrawer(const MouseTrailConfig& config);
+  void apply(const MouseTrailConfig& config);
+  void onMouseEvent(const MouseEvent& event);
+  void onKeyboardEvent(const KeyboardEvent& input);
   void onDisplayBoundsChange(const RECT& bounds) override;
   bool isDirty() const override;
   RECT draw(Surface& surface) override;

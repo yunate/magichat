@@ -36,7 +36,7 @@ bool includeBounds(RECT& contentRect, Surface& surface, float left, float top, f
 }
 }
 
-MouseTraceDrawer::MouseTraceDrawer(const Config& config) {
+MouseTraceDrawer::MouseTraceDrawer(const MouseTrailConfig& config) {
   requireGraphics(_pen.GetLastStatus());
   requireGraphics(_pen.SetStartCap(Gdiplus::LineCapRound));
   requireGraphics(_pen.SetEndCap(Gdiplus::LineCapRound));
@@ -44,8 +44,7 @@ MouseTraceDrawer::MouseTraceDrawer(const Config& config) {
   apply(config);
 }
 
-void MouseTraceDrawer::apply(const Config& config) {
-  const auto& mouseTrailConfig = config.mouseTrailConfig;
+void MouseTraceDrawer::apply(const MouseTrailConfig& mouseTrailConfig) {
   const auto key = mouseTrailConfig.triggerMode == TriggerMode::HOLD
     ? physicalKey(mouseTrailConfig.triggerKey) : PhysicalKey{};
   auto snapshot = mouseTrailConfig;
@@ -57,19 +56,18 @@ void MouseTraceDrawer::apply(const Config& config) {
   _key = key;
   _isHeld = isHeld;
   _hasActiveStroke = false;
-  if (!_config.isEnabled) clear();
 }
 
-bool MouseTraceDrawer::onMouseEvent(const MouseEvent& event) {
-  if (!_config.isEnabled || event.type != MouseEventType::MOVE) return false;
-  if (_config.triggerMode != TriggerMode::ALWAYS && !_isHeld) return false;
+void MouseTraceDrawer::onMouseEvent(const MouseEvent& event) {
+  if (event.type != MouseEventType::MOVE) return;
+  if (_config.triggerMode != TriggerMode::ALWAYS && !_isHeld) return;
   const auto now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
   const auto positionX = static_cast<float>(event.positionX);
   const auto positionY = static_cast<float>(event.positionY);
   if (_hasActiveStroke && !_points.empty()) {
     const auto& previous = _points.back();
     const auto distance = std::hypot(positionX - previous.positionX, positionY - previous.positionY);
-    if (distance < 1.0f || now - previous.time < 0.004) return false;
+    if (distance < 1.0f || now - previous.time < 0.004) return;
     if (_config.hasParticles && distance >= 4.0f) {
       const auto angle = randomUnit() * 6.2831853f;
       const auto speed = 16.0f + randomUnit() * 36.0f;
@@ -81,17 +79,15 @@ bool MouseTraceDrawer::onMouseEvent(const MouseEvent& event) {
   _points.push_back({positionX, positionY, now, startsStroke});
   if (_points.size() > 512) _points.pop_front();
   _hasActiveStroke = true;
-  return false;
 }
 
-bool MouseTraceDrawer::onKeyboardEvent(const KeyboardEvent& input) {
-  if (_config.triggerMode != TriggerMode::HOLD) return false;
+void MouseTraceDrawer::onKeyboardEvent(const KeyboardEvent& input) {
+  if (_config.triggerMode != TriggerMode::HOLD) return;
   const bool matches = _key.scanCode == 0 ? input.virtualKey == _key.virtualKey
     : input.scanCode == _key.scanCode && input.isExtended == _key.isExtended;
-  if (!matches) return false;
+  if (!matches) return;
   _isHeld = input.isDown;
   if (!_isHeld) _hasActiveStroke = false;
-  return false;
 }
 
 void MouseTraceDrawer::onDisplayBoundsChange(const RECT&) {
@@ -102,7 +98,6 @@ void MouseTraceDrawer::clear() {
   _points.clear();
   _particles.clear();
   _hasActiveStroke = false;
-  _isHeld = _key.virtualKey != 0 && (GetAsyncKeyState(static_cast<int>(_key.virtualKey)) & 0x8000) != 0;
 }
 
 bool MouseTraceDrawer::isDirty() const {

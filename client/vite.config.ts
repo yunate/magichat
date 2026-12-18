@@ -9,6 +9,9 @@ if (!/^\d+\.\d+\.\d+\.\d+$/.test(appVersion)) {
 
 export default defineConfig({
   base: "./",
+  build: {
+    rollupOptions: { input: ["index.html", "boardToolbar.html"] },
+  },
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
   },

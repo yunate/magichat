@@ -1,15 +1,25 @@
+import type { BoardToolbarWindow } from "../../../../../common/backend/backendRpcApi";
 import { desktopBoardConfigSerializer, type DesktopBoardConfig } from "../../../../../common/config/desktopBoard";
 import { NativeWorkerFeatureService } from "./nativeWorkerFeatureService";
 import { NativeWorkerMessageId } from "./nativeWorkerProtocol";
 
 export class DesktopBoardService extends NativeWorkerFeatureService {
+  public setToolbar({ toolbarHandle, toolbarProcessId }: BoardToolbarWindow): void {
+    for (const value of [toolbarHandle, toolbarProcessId]) {
+      if (!Number.isInteger(value) || value <= 0 || value > 0xffffffff) {
+        throw new Error("Invalid board toolbar window identity.");
+      }
+    }
+    this._toolbar = { toolbarHandle, toolbarProcessId };
+  }
+
   public override isWorkerRequired(): boolean {
     return this._config !== null;
   }
 
   public override getConfigRequest(): { id: NativeWorkerMessageId; message: Buffer } | null {
     if (this._config === null) return null;
-    const message = Buffer.from(JSON.stringify(this._config), "utf8");
+    const message = Buffer.from(JSON.stringify({ ...this._config, ...this._toolbar }), "utf8");
     return { id: NativeWorkerMessageId.DESKTOP_BOARD_UPDATE_CONFIG, message };
   }
 
@@ -25,4 +35,5 @@ export class DesktopBoardService extends NativeWorkerFeatureService {
   }
 
   private _config: DesktopBoardConfig | null = null;
+  private _toolbar: BoardToolbarWindow | null = null;
 }

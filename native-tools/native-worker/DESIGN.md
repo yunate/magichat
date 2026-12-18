@@ -76,7 +76,7 @@ NativeWorker 先匹配在途请求的回复, 其余消息进入 NativeWorkerServ
 
 返回值同步表达是否认领消息, 不代表处理成功. 第一个返回 true 的子 Service 负责处理及所需回复, 后续子 Service 不再收到该请求, 不做广播. 全部返回 false 时沿用底层未知消息拒绝逻辑; 处理器抛错直接传播, 不转交其他子 Service 重试. INIT/SHUTDOWN 的回复不进入子 Service 分发. MouseTrailService 当前继承默认实现, 不认领任何消息.
 
-C++ 侧由 NativeWorkerService::onMessage() 先处理生命周期消息, 其余消息在 INIT 校验后交给子 Service 的 onMessage(), 不按每个业务函数添加父级转发函数. getDesktopOverlayService() 返回持有的 DesktopOverlayService 引用. 子 Service 返回 std::optional<Bytes>, std::nullopt 表示未认领, 已认领结果即使 Bytes 为空也表示成功; 业务拒绝抛错, 不尝试其他处理器. 未认领消息由父 Service 拒绝. DesktopOverlayService 自行识别 MOUSE_TRAIL_UPDATE_CONFIG 并调用私有 handleUpdateConfig(). 当前只有一个原生子 Service, 不建立动态注册表或继承体系.
+C++ 侧由 NativeWorkerService::onPipeMessage() 先处理生命周期消息, 其余消息在 INIT 校验后交给子 Service 的 onPipeMessage(), 不按每个业务函数添加父级转发函数. getDesktopOverlayService() 返回持有的 DesktopOverlayService 引用. 子 Service 返回 std::optional<Bytes>, std::nullopt 表示未认领, 已认领结果即使 Bytes 为空也表示成功; 业务拒绝抛错, 不尝试其他处理器. 未认领消息由父 Service 拒绝. DesktopOverlayService 自行识别 MOUSE_TRAIL_UPDATE_CONFIG 并调用私有 handleUpdateConfig(). 当前只有一个原生子 Service, 不建立动态注册表或继承体系.
 
 ## 退出
 
@@ -111,11 +111,11 @@ triggerKey 与共享 serializer 一致, 匹配 `[A-Za-z][A-Za-z0-9]{0,63}`, 并�
 
 ## 轨迹运行时
 
-- 原生实现集中在 src/desktopOverlay/, 按 Service, Config, Input, Drawer, Surface 和 Render 分文件. DesktopOverlayService 在主线程直接拥有窗口类注册, 透明窗口, 钩子和定时器, 不额外设置 WindowClass, ThreadState 或 Runtime 包装类. Input 拥有键位映射和钩子, Render 拥有 GDI+ 与位图资源. 目录现状见 [AI_CONTEXT.md](src/desktopOverlay/AI_CONTEXT.md).
-- 进程入口在主线程创建常驻 HWND_MESSAGE 窗口, 随后启动 pipe 线程运行串行收包及回包循环, 主线程运行 Win32 消息循环. pipe 线程通过 SendMessageW 将栈上的请求交给主线程调用 NativeWorkerService::onMessage(), 接收结果或异常后再回复管道. INIT 的反向 HELLO 握手在主线程 handler 中完成, 此时 pipe 线程等待同步派发返回. DesktopOverlayService 只保存一份已接受配置, 启停和更新均直接在所属主线程完成. 关闭配置释放资源后确认成功, 不退出消息循环, 也不等待 Backend 的 3 秒进程空闲计时. SHUTDOWN 回复并 flush 后, pipe 线程通知主线程退出, 主线程再 join; pipe I/O 错误同样通知主线程, join 后继续向入口传播, 不重连或重试.
+- 原生实现集中在 src/desktopOverlay/. DesktopOverlayService 持有共享钩子和两个具体窗口, 不持有窗口句柄或绘制资源. MouseTraceWindow 使用轨迹目录中的 MouseTraceRender; BoardWindow 直接持有 BoardRender. 两者继承 graphics/Render, 由基类管理各实例独立的 GDI+, 展示 Surface, 坐标和窗口提交. 白板另用 history Surface 缓存已完成操作, 普通预览只合成缓存, 完成时增量追加, 撤销后重建历史像素. 目录现状见 [AI_CONTEXT.md](src/desktopOverlay/AI_CONTEXT.md).
+- 进程入口在主线程创建常驻 HWND_MESSAGE 窗口, 随后启动 pipe 线程运行串行收包及回包循环, 主线程运行 Win32 消息循环. pipe 线程通过 SendMessageW 将栈上的请求交给主线程调用 NativeWorkerService::onPipeMessage(), 接收结果或异常后再回复管道. INIT 的反向 HELLO 握手在主线程 handler 中完成, 此时 pipe 线程等待同步派发返回. DesktopOverlayService 只保存一份已接受配置, 启停和更新均直接在所属主线程完成. 关闭配置释放资源后确认成功, 不退出消息循环, 也不等待 Backend 的 3 秒进程空闲计时. SHUTDOWN 回复并 flush 后, pipe 线程通知主线程退出, 主线程再 join; pipe I/O 错误同样通知主线程, join 后继续向入口传播, 不重连或重试.
 - WH_MOUSE_LL 记录鼠标移动的物理坐标; WH_KEYBOARD_LL 使用 scanCode 和 extended 标志区分物理键, 少量特殊键按 virtualKey 识别. 钩子始终 CallNextHookEx, 不屏蔽键鼠操作, 不做绘制或外部 I/O. 控件启用时读取按键当前状态, 后续由键盘事件维护 hold 状态.
 - 时间戳基于 steady_clock, 以最多 250Hz 记录轨迹, 历史上限 512 点和 256 粒子. 松开按键只停止发射, 尾迹按配置持续时间自然消失; 再次按下开始独立笔画, 不连接旧尾迹. 粒子沿运动发射并随时间偏移, 开关关闭时清空粒子.
-- 主线程设置 per-monitor DPI awareness, 创建 layered, transparent, topmost, toolwindow, noactivate 的透明窗口. GDI+ 在预乘 alpha DIB 中绘制抗锯齿轨迹和粒子, 通过 UpdateLayeredWindow 呈现. 根据轨迹包围盒和虚拟桌面裁剪, 支持负坐标, 不使用全屏不透明背景. 按 64 像素块对齐位图尺寸, 最大 64M 像素, 无可见历史时隐藏窗口.
+- 主线程设置 per-monitor DPI awareness, 创建 layered, transparent, topmost, toolwindow, noactivate 的窗口. 各 renderer 使用全虚拟桌面尺寸的预乘 alpha DIB 和 UpdateLayeredWindowIndirect, 合并前后局部内容范围提交. 轨迹空帧也提交透明像素而不隐藏; 白板清为 alpha-1 命中背景后合成历史与当前操作, 不叠加上次预览. 首次提交和前后内容均为空时提交全画布. 支持负坐标, 不进行内容驱动的尺寸或原点调整.
 - 正常停用或服务析构时在主线程卸载钩子, 销毁窗口和定时器. 启动错误直接回复失败. `ddwin_msg_loop` 在 GetMessage 返回 -1 时继续取消息, 不读取退出码. 管道未完成时循环提前结束或绘制异常仍记录 stderr 并非零退出.
 - 本实现是独立编写的 Win32/GDI+ 代码, 仅查阅 oink 的轨迹概念, 未引入其源码或依赖. 非提权进程不覆盖 UAC 安全桌面, 不保证独占全屏覆盖; 混合 DPI 多屏切换仍需人工验证.
 

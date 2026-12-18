@@ -10,6 +10,7 @@ const rendererHashPath = path.join(projectRoot, "client", "dist", ".start-build-
 const rebuildRenderer = process.env.MAGICHAT_START_REBUILD === "true";
 const rendererInputFiles = [
   "client/index.html",
+  "client/boardToolbar.html",
   "client/package.json",
   "client/tsconfig.json",
   "client/vite.config.ts",

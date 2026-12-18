@@ -1,23 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, toRefs, useTemplateRef, watch } from "vue";
-import { DESKTOP_BOARD_CONFIG_KEY, desktopBoardConfigSerializer, type DesktopBoardConfig } from "../../../../../../../../common/config/desktopBoard";
-import PopupSelect from "../../../../../../components/PopupSelect.vue";
-import type { PopupSelectOption } from "../../../../../../components/PopupSelect.vue";
+import { computed, onMounted, onUnmounted, ref, useTemplateRef } from "vue";
+import { DESKTOP_BOARD_CONFIG_KEY, desktopBoardConfigSerializer } from "../../../../../../../../common/config/desktopBoard";
 import PopupToast from "../../../../../../components/PopupToast.vue";
 import type { PopupToastHandle } from "../../../../../../components/popupToast";
 import { gMainApplication } from "../../../../main";
 
-const DRAW_BUTTON_OPTIONS: readonly PopupSelectOption[] = [
-  { value: "left", label: "Left button" },
-  { value: "right", label: "Right button" },
-  { value: "both", label: "Left and right buttons" },
-];
-const config = reactive(desktopBoardConfigSerializer.getDefault());
-const { wakeKey, drawButton, color, width, opacity } = toRefs(config);
+const wakeKey = ref(desktopBoardConfigSerializer.getDefault().wakeKey);
 const isLoading = ref(true);
-const hasLoaded = ref(false);
+const canEdit = ref(false);
 const errorMessage = ref("");
-const canEdit = computed(() => hasLoaded.value);
 const saveErrorToast = useTemplateRef<PopupToastHandle>("saveErrorToast");
 const wakeKeyLabel = computed(() => wakeKey.value
   .replace(/^Key/, "")
@@ -26,34 +17,23 @@ const wakeKeyLabel = computed(() => wakeKey.value
   .replace(/Right$/, " Right")
   .replace(/^Control/, "Ctrl")
   .replace(/^Meta/, "Win"));
-const colorLabel = computed(() => color.value.toUpperCase());
 let isDisposed = false;
-let saveTimer: number | null = null;
 let saveQueue: Promise<void> = Promise.resolve();
 
 onMounted(loadConfig);
 onUnmounted(() => {
   isDisposed = true;
-  if (saveTimer !== null) window.clearTimeout(saveTimer);
 });
-
-watch([wakeKey, drawButton, color], onConfigChange, { flush: "sync" });
-watch([width, opacity], onRangeChange, { flush: "sync" });
 
 async function loadConfig(): Promise<void> {
   try {
-    const configRpcObject = await gMainApplication.window.getConfigServerRpcObject();
-    const json = await configRpcObject.getJson(DESKTOP_BOARD_CONFIG_KEY);
-    const loaded = desktopBoardConfigSerializer.fromJson(json);
-    if (isDisposed) return;
-    Object.assign(config, {
-      wakeKey: loaded.wakeKey,
-      drawButton: loaded.drawButton,
-      color: loaded.color,
-      width: loaded.width,
-      opacity: loaded.opacity,
-    });
-    hasLoaded.value = true;
+    const server = await gMainApplication.window.getConfigServerRpcObject();
+    const loaded = desktopBoardConfigSerializer.fromJson(await server.getJson(DESKTOP_BOARD_CONFIG_KEY));
+    if (isDisposed) {
+      return;
+    }
+    wakeKey.value = loaded.wakeKey;
+    canEdit.value = true;
   } catch (error: unknown) {
     console.error("Desktop board config load failed.", error);
     if (!isDisposed) errorMessage.value = "Desktop board settings could not be loaded.";
@@ -62,29 +42,17 @@ async function loadConfig(): Promise<void> {
   }
 }
 
-function onConfigChange(): void {
-  if (!canEdit.value || isDisposed) return;
-  if (saveTimer !== null) window.clearTimeout(saveTimer);
-  saveTimer = null;
-  const snapshot = { ...config };
-  saveQueue = saveQueue.then(() => saveConfig(snapshot));
-}
-
-function onRangeChange(): void {
-  if (!canEdit.value || isDisposed) return;
-  if (saveTimer !== null) window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => {
-    saveTimer = null;
-    onConfigChange();
-  }, 500);
-}
-
-async function saveConfig(snapshot: DesktopBoardConfig): Promise<void> {
-  if (isDisposed) return;
+async function saveWakeKey(code: string): Promise<void> {
+  if (isDisposed) {
+    return;
+  }
   try {
-    const json = desktopBoardConfigSerializer.toJson(snapshot);
-    const configRpcObject = await gMainApplication.window.getConfigServerRpcObject();
-    await configRpcObject.setJson(DESKTOP_BOARD_CONFIG_KEY, json);
+    const server = await gMainApplication.window.getConfigServerRpcObject();
+    await navigator.locks.request(DESKTOP_BOARD_CONFIG_KEY, async () => {
+      const current = desktopBoardConfigSerializer.fromJson(await server.getJson(DESKTOP_BOARD_CONFIG_KEY));
+      current.wakeKey = code;
+      await server.setJson(DESKTOP_BOARD_CONFIG_KEY, desktopBoardConfigSerializer.toJson(current));
+    });
   } catch (error: unknown) {
     console.error("Desktop board config save failed.", error);
     if (!isDisposed) saveErrorToast.value?.show("Desktop board settings could not be saved.", { level: "error" });
@@ -92,21 +60,21 @@ async function saveConfig(snapshot: DesktopBoardConfig): Promise<void> {
 }
 
 function onWakeKeyDown(event: KeyboardEvent): void {
-  if (event.key === "Tab") return;
+  if (event.key === "Tab") {
+    return;
+  }
   event.preventDefault();
   event.stopPropagation();
-  if (!canEdit.value || event.repeat || event.isComposing) return;
+  const code = event.code;
+  if (!canEdit.value || event.repeat || event.isComposing || code === wakeKey.value) {
+    return;
+  }
   try {
-    const snapshot = desktopBoardConfigSerializer.fromValue({ ...config, wakeKey: event.code });
-    wakeKey.value = snapshot.wakeKey;
+    wakeKey.value = desktopBoardConfigSerializer.fromValue({ ...desktopBoardConfigSerializer.getDefault(), wakeKey: code }).wakeKey;
+    saveQueue = saveQueue.then(() => saveWakeKey(code));
   } catch {
     saveErrorToast.value?.show("This physical key is not supported.", { level: "error" });
   }
-}
-
-function onDrawButtonChange(value: string): void {
-  const snapshot = desktopBoardConfigSerializer.fromValue({ ...config, drawButton: value });
-  drawButton.value = snapshot.drawButton;
 }
 
 </script>
@@ -139,44 +107,6 @@ function onDrawButtonChange(value: string): void {
       <p id="desktop-board-wake-hint" class="desktop-board__hint">
         Press twice within 300 ms to open; press once to close.
       </p>
-      <div class="desktop-board__row">
-        <span id="desktop-board-draw-button">Draw button</span>
-        <div class="desktop-board__select">
-          <PopupSelect
-            :value="drawButton"
-            :options="DRAW_BUTTON_OPTIONS"
-            :disabled="!canEdit"
-            accessible-label="Draw button"
-            labelled-by="desktop-board-draw-button"
-            @update-value="onDrawButtonChange"
-          />
-        </div>
-      </div>
-    </fieldset>
-
-    <fieldset class="desktop-board__settings" :disabled="!canEdit">
-      <legend>Appearance</legend>
-      <label class="desktop-board__row">
-        <span>Color</span>
-        <span class="desktop-board__color">
-          <span>{{ colorLabel }}</span>
-          <input v-model="color" type="color" aria-label="Ink color" />
-        </span>
-      </label>
-      <label class="desktop-board__row">
-        <span>Width</span>
-        <span class="desktop-board__range">
-          <input v-model.number="width" type="range" min="1" max="24" step="1" aria-label="Ink width" />
-          <output>{{ width }} px</output>
-        </span>
-      </label>
-      <label class="desktop-board__row">
-        <span>Ink opacity</span>
-        <span class="desktop-board__range">
-          <input v-model.number="opacity" type="range" min="10" max="100" step="1" aria-label="Ink opacity" />
-          <output>{{ opacity }}%</output>
-        </span>
-      </label>
     </fieldset>
   </div>
 </template>
@@ -258,13 +188,9 @@ function onDrawButtonChange(value: string): void {
   font-size: 13px;
 }
 
-.desktop-board__key,
-.desktop-board__select {
+.desktop-board__key {
   width: 200px;
   max-width: 100%;
-}
-
-.desktop-board__key {
   min-height: 32px;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-border);
@@ -281,46 +207,7 @@ function onDrawButtonChange(value: string): void {
   color: var(--color-text-muted);
 }
 
-.desktop-board__color {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.desktop-board__color input {
-  width: 40px;
-  height: 28px;
-  padding: 2px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
-  background: var(--color-surface-raised);
-}
-
-.desktop-board__range {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 280px;
-  max-width: 100%;
-}
-
-.desktop-board__range input {
-  flex: 1;
-  min-width: 0;
-}
-
-.desktop-board__range output {
-  flex: 0 0 72px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.desktop-board input {
-  accent-color: var(--color-primary);
-}
-
-.desktop-board input:focus-visible,
-.desktop-board__select:focus-within {
+.desktop-board input:focus-visible {
   box-shadow: 0 0 0 2px var(--color-primary);
 }
 </style>

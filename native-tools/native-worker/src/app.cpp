@@ -70,7 +70,7 @@ int App::run(const std::vector<std::wstring>& arguments) {
     window.registerMessageHander(WM_PIPE_REQUEST, [&service, &socket](WPARAM, LPARAM data) {
       auto& request = *reinterpret_cast<Request*>(data);
       try {
-        request.result = service.onMessage(request.id, request.message, socket);
+        request.result = service.onPipeMessage(request.id, request.message, socket);
         request.shouldExit = service.shouldExit();
       } catch (...) {
         request.error = std::current_exception();

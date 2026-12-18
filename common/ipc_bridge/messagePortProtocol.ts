@@ -6,7 +6,7 @@ export type BridgeConnectAccept = {
 };
 
 export type BackendBridgeConnectAccept = BridgeConnectAccept & {
-  readonly source: "main" | "renderer";
+  readonly source: "main" | "renderer" | "toolbar";
 };
 
 export type BridgeTransportMessage =
@@ -32,7 +32,7 @@ export function parseBridgeConnectAccept(value: unknown): BridgeConnectAccept {
 export function parseBackendBridgeConnectAccept(value: unknown): BackendBridgeConnectAccept {
   const accept = parseBridgeConnectAccept(value);
   if (value === null || typeof value !== "object" || !("source" in value)
-    || (value.source !== "main" && value.source !== "renderer")) {
+    || (value.source !== "main" && value.source !== "renderer" && value.source !== "toolbar")) {
     throw new Error("Invalid backend bridge connection source");
   }
   return { ...accept, source: value.source };

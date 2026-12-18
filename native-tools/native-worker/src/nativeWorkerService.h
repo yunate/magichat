@@ -14,7 +14,7 @@ class NativeWorkerService {
 public:
   explicit NativeWorkerService(std::string token);
   DesktopOverlayService& getDesktopOverlayService();
-  std::string onMessage(MessageId id, const std::string& message, const native::PipeSocket& socket);
+  std::string onPipeMessage(MessageId id, const std::string& message, const native::PipeSocket& socket);
   bool shouldExit() const;
 
 private:

@@ -1,10 +1,7 @@
 import type { BridgePeer } from "../../../common/ipc_bridge/peer";
 import type { BackendServerRpcApi } from "../../../common/backend/backendRpcApi";
 import { createMessagePortPeer } from "../../../common/ipc_bridge/messagePortPeer";
-import {
-  BRIDGE_CONNECT_ACCEPT,
-  parseBridgeConnectAccept,
-} from "../../../common/ipc_bridge/messagePortProtocol";
+import { waitForBridgePorts } from "../bridge/waitForBridgePorts";
 import type { ConfigServerRpcApi } from "../../../common/config/configRpcApi";
 import type { CommandStorageServerRpcApi } from "../../../common/command";
 import type { TasksServerRpcApi } from "../../../common/tasks/tasksRpcApi";
@@ -30,7 +27,10 @@ export class Window {
     const router = BridgeRouter.getRouter();
     RpcObjectRegistry.register(router);
 
-    const { port, backendPort, connectId } = await this._waitForBridgePort();
+    const { ports: [port, backendPort], connectId } = await waitForBridgePorts(2);
+    if (!port || !backendPort) {
+      throw new Error("Missing window bridge ports");
+    }
     const instance = createMessagePortPeer(port, connectId);
     this._peer = instance;
     router.startDispatchMessage(instance);
@@ -110,31 +110,6 @@ export class Window {
   public getBackendServerRpcObject(): Promise<RemoteObject<BackendServerRpcApi>> {
     if (this._backendServerRpcObject === null) throw new Error("Backend bridge is not initialized");
     return this._backendServerRpcObject;
-  }
-
-  private _waitForBridgePort(): Promise<{
-    readonly port: MessagePort;
-    readonly backendPort: MessagePort;
-    readonly connectId: string;
-  }> {
-    return new Promise((resolve) => {
-      const handleMessage = (event: MessageEvent<unknown>): void => {
-        if (event.source !== window
-          || event.data === null
-          || typeof event.data !== "object"
-          || !("type" in event.data)
-          || event.data.type !== BRIDGE_CONNECT_ACCEPT) {
-          return;
-        }
-        const accept = parseBridgeConnectAccept(event.data);
-        const [port, backendPort] = event.ports;
-        if (event.ports.length !== 2 || port === undefined || backendPort === undefined) return;
-        window.removeEventListener("message", handleMessage);
-        resolve({ port, backendPort, connectId: accept.connectId });
-      };
-
-      window.addEventListener("message", handleMessage);
-    });
   }
 
   private _configServerRpcObject: Promise<RemoteObject<ConfigServerRpcApi>> | null = null;

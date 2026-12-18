@@ -11,7 +11,7 @@ import { createBackendLifecycleServerRpcObject, createConfigServerRpcObject, cre
 import { gApplicationPaths } from "./infra/applicationPaths";
 
 export class BackendProcess {
-  public async start(): Promise<void> {
+  public async start(toolbarHandle: number): Promise<void> {
     if (this._process !== null) throw new Error("Backend is already started");
     const child = utilityProcess.fork(gApplicationPaths.backendEntryPath, [], {
       serviceName: "MagicHat Backend",
@@ -39,7 +39,7 @@ export class BackendProcess {
     const lifecycle = await this._lifecycle;
     const processId = await lifecycle.getProcessId();
     if (processId !== child.pid) throw new Error("Backend process identity does not match");
-    await lifecycle.init(gApplicationPaths.getOptions());
+    await lifecycle.init(gApplicationPaths.getOptions(), { toolbarHandle, toolbarProcessId: process.pid });
     console.log(`[backend] Process ${processId} connected.`);
   }
 
@@ -67,7 +67,7 @@ export class BackendProcess {
     return (await this._lifecycle).getRestartExecutablePath();
   }
 
-  public createRendererPort(connectId: string): MessagePortMain {
+  public createRendererPort(connectId: string, source: "renderer" | "toolbar" = "renderer"): MessagePortMain {
     if (this._process === null || this._peer?.isConnected() !== true) {
       throw new Error("Backend is not connected");
     }
@@ -75,7 +75,7 @@ export class BackendProcess {
     this._process.postMessage({
       type: BRIDGE_CONNECT_ACCEPT,
       connectId,
-      source: "renderer",
+      source,
     } satisfies BackendBridgeConnectAccept, [port2]);
     return port1;
   }

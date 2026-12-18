@@ -1,3 +1,7 @@
+export interface BoardToolbarServerRpcApi {
+  moveTo(x: number, y: number): void;
+}
+
 export interface WindowServerRpcApi {
   rendererReady(): void;
   getApplicationDirectoryPath(): string;

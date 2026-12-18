@@ -1,6 +1,8 @@
 import { BrowserWindow } from "electron";
 import type { BridgePeer } from "../../../common/ipc_bridge/peer";
 import {
+  GLOBAL_CONFIG_KEY,
+  globalConfigSerializer,
   MAIN_WINDOW_MIN_HEIGHT,
   MAIN_WINDOW_MIN_WIDTH,
   type MainWindowConfig,
@@ -56,7 +58,9 @@ export class MainWindow extends Window {
     const { width, height, x, y } = this.browserWindow.getBounds();
     try {
       const configRpcObject = await gBackendProcess.getConfigServerRpcObject();
-      await configRpcObject.setMainWindowBounds({ width, height, x, y });
+      const config = globalConfigSerializer.fromJson(await configRpcObject.getJson(GLOBAL_CONFIG_KEY));
+      config.mainWindow = { width, height, x, y };
+      await configRpcObject.setJson(GLOBAL_CONFIG_KEY, globalConfigSerializer.toJson(config));
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       console.error(`[mainWindow] failed to save window bounds: ${message}`);

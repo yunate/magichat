@@ -1,5 +1,6 @@
 import { COMMAND_CONFIG_KEY } from "../../../common/config/command";
 import { MOUSE_TRAIL_CONFIG_KEY } from "../../../common/config/mouseTrail";
+import type { BoardToolbarWindow } from "../../../common/backend/backendRpcApi";
 import { DESKTOP_BOARD_CONFIG_KEY } from "../../../common/config/desktopBoard";
 import { BridgeRouter } from "../../../common/ipc_bridge/rpc";
 import { gApplicationPaths } from "../infra/applicationPaths";
@@ -15,7 +16,8 @@ import { BackendBusinessRpcObjectRegistry } from "./bridge/rpc_object_registry/r
 import { gUpdateService } from "./services/update/updateService";
 
 export class BackendApplication {
-  public async start(): Promise<void> {
+  public async start(toolbar: BoardToolbarWindow): Promise<void> {
+    gNativeWorkerService.getDesktopBoardService().setToolbar(toolbar);
     BackendBusinessRpcObjectRegistry.register(BridgeRouter.getRouter());
     gUacBrokerService.onDisconnect(() => gTerminalRuntimeService.onUacBrokerDisconnect());
     await gCliBridge.start(gApplicationPaths.userDataDir);

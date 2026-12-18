@@ -5,7 +5,7 @@ import type { ConfigServerRpcApi } from "../../../../common/config/configRpcApi"
 import { COMMAND_CONFIG_KEY } from "../../../../common/config/command";
 import { DESKTOP_BOARD_CONFIG_KEY } from "../../../../common/config/desktopBoard";
 import { MOUSE_TRAIL_CONFIG_KEY } from "../../../../common/config/mouseTrail";
-import { GLOBAL_CONFIG_KEY, type MainWindowConfig } from "../../../../common/config/global";
+import { GLOBAL_CONFIG_KEY } from "../../../../common/config/global";
 import { TASK_CENTER_CONFIG_KEY } from "../../../../common/config/taskCenter";
 import { TOOLS_CONFIG_KEY } from "../../../../common/config/tools";
 import { UPDATE_CONFIG_KEY } from "../../../../common/config/update";
@@ -65,11 +65,6 @@ export class ConfigManager implements ConfigServerRpcApi {
     const valueSerializer = getConfigSerializer(configKey);
     valueSerializer.fromJson(jsonString);
     this._writeConfig(configKey, jsonString);
-  }
-
-  public setMainWindowBounds(bounds: MainWindowConfig): void {
-    const config = this.get(GLOBAL_CONFIG_KEY);
-    this.set(GLOBAL_CONFIG_KEY, { ...config, mainWindow: bounds });
   }
 
   public onChange(listener: (configKey: string) => void): () => void {

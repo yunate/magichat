@@ -3,7 +3,7 @@ import type { TasksServerRpcApi } from "../../../../common/tasks/tasksRpcApi";
 import type { TerminalRuntimeServiceApi } from "../../../../common/terminal";
 import type { ThemeServerRpcApi } from "../../../../common/theme/themeRpcApi";
 import type { UpdateServerRpcApi } from "../../../../common/update/updateRpcApi";
-import type { WindowServerRpcApi } from "../../../../common/window/windowRpcApi";
+import type { BoardToolbarServerRpcApi, WindowServerRpcApi } from "../../../../common/window/windowRpcApi";
 import type { BridgePeer } from "../../../../common/ipc_bridge/peer";
 import { BridgeRouter, type RemoteObject } from "../../../../common/ipc_bridge/rpc";
 
@@ -29,6 +29,10 @@ export function createThemeServerRpcObject(
   peer: BridgePeer,
 ): Promise<RemoteObject<ThemeServerRpcApi>> {
   return BridgeRouter.createRemoteObj<ThemeServerRpcApi>(peer, "ThemeServerRpcApi");
+}
+
+export function createBoardToolbarServerRpcObject(peer: BridgePeer): Promise<RemoteObject<BoardToolbarServerRpcApi>> {
+  return BridgeRouter.createRemoteObj<BoardToolbarServerRpcApi>(peer, "BoardToolbarServerRpcApi");
 }
 
 export function createWindowServerRpcObject(

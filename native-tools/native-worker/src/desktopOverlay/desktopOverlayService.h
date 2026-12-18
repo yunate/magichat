@@ -1,8 +1,8 @@
 #pragma once
 
-#include "config.h"
-#include "windowsResources.h"
-#include "ddwin/ddnative_window.h"
+#include "boardDrawer/boardWindow.h"
+#include "mouseTraceDrawer/mouseTraceWindow.h"
+#include "../workerProtocol.h"
 #include <memory>
 #include <optional>
 
@@ -10,33 +10,25 @@ namespace magichat::nativeWorker {
 
 namespace desktopOverlay {
 class LLHookInputCapture;
-class Render;
 }
 
-class DesktopOverlayService final : public dd::ddnative_window {
+class DesktopOverlayService final {
 public:
   DesktopOverlayService();
   ~DesktopOverlayService();
-  DDWIN_PROC_CHAIN_DEFINE(DesktopOverlayService, ddnative_window);
-  bool win_proc(HWND window, UINT message, WPARAM word, LPARAM data, LRESULT& result);
-  std::optional<std::string> onMessage(MessageId id, const std::string& message);
-  void setWindowConfig(const desktopOverlay::WindowConfig& config);
-  bool hasInputSurface() const;
+  std::optional<std::string> onPipeMessage(MessageId id, const std::string& message);
 
 private:
-  bool init_window() override;
-  void _createResources(const desktopOverlay::Config& config);
-  void _releaseResources();
-  void _fail();
-  void _draw();
-  void _applyWindowConfig();
-  void _applyCursor();
+  using MouseTrailConfig = desktopOverlay::MouseTrailConfig;
+  using BoardConfig = desktopOverlay::BoardConfig;
 
-  std::unique_ptr<desktopOverlay::Render> _renderer;
+  void _onBoardActive(bool isActive);
+  bool _onMouseEvent(const desktopOverlay::MouseEvent& event);
+  bool _onKeyboardEvent(const desktopOverlay::KeyboardEvent& event);
+
+  desktopOverlay::BoardWindow _board;
+  desktopOverlay::MouseTraceWindow _trace;
   std::unique_ptr<desktopOverlay::LLHookInputCapture> _input;
-  desktopOverlay::Config _config{{false, desktopOverlay::TriggerMode::ALWAYS, "ControlLeft", 0xff6b8e, 6, 700, 90, true}, std::nullopt};
-  desktopOverlay::WindowConfig _windowConfig{};
-  bool _hasInputSurface = false;
 };
 
 }

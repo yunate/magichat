@@ -2,6 +2,7 @@
 
 #include <array>
 #include <charconv>
+#include <exception>
 #include <utility>
 
 namespace magichat::nativeWorker::desktopOverlay {
@@ -65,10 +66,9 @@ PhysicalKey physicalKey(std::string_view code) {
 
 LLHookInputCapture::LLHookInputCapture(
   std::function<bool(const MouseEvent&)> onMouseEvent,
-  std::function<bool(const KeyboardEvent&)> onKeyboardEvent,
-  std::function<void()> onError
+  std::function<bool(const KeyboardEvent&)> onKeyboardEvent
 )
-  : _onMouseEvent(std::move(onMouseEvent)), _onKeyboardEvent(std::move(onKeyboardEvent)), _onError(std::move(onError)) {
+  : _onMouseEvent(std::move(onMouseEvent)), _onKeyboardEvent(std::move(onKeyboardEvent)) {
   _current = this;
   _mouseHook.reset(SetWindowsHookExW(WH_MOUSE_LL, mouseProcedure, GetModuleHandleW(nullptr), 0));
   requireWindows(_mouseHook != nullptr, "Install mouse trail mouse hook");
@@ -103,8 +103,9 @@ LRESULT CALLBACK LLHookInputCapture::mouseProcedure(int code, WPARAM message, LP
         break;
       default: return CallNextHookEx(nullptr, code, message, data);
       }
-      if (_current->_onMouseEvent(event)) return 1;
-    } catch (...) { _current->_onError(); }
+      const bool isConsumed = _current->_onMouseEvent(event);
+      if (isConsumed && event.type != MouseEventType::MOVE) return 1;
+    } catch (...) { std::terminate(); }
   }
   return CallNextHookEx(nullptr, code, message, data);
 }
@@ -116,7 +117,7 @@ LRESULT CALLBACK LLHookInputCapture::keyboardProcedure(int code, WPARAM message,
       const KeyboardEvent keyboard{input.scanCode, input.vkCode, (input.flags & LLKHF_EXTENDED) != 0,
         message == WM_KEYDOWN || message == WM_SYSKEYDOWN};
       if (_current->_onKeyboardEvent(keyboard)) return 1;
-    } catch (...) { _current->_onError(); }
+    } catch (...) { std::terminate(); }
   }
   return CallNextHookEx(nullptr, code, message, data);
 }

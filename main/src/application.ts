@@ -37,7 +37,7 @@ class Application {
 
   private _bringPrimaryWindowToFront(): void {
     if (this._isShutdownStarted) return;
-    const browserWindow = BrowserWindow.getAllWindows()[0];
+    const browserWindow = BrowserWindow.getAllWindows().find((window) => window !== this._boardToolbar);
     if (browserWindow === undefined) return;
     if (browserWindow.isMinimized()) browserWindow.restore();
     if (!browserWindow.isVisible()) browserWindow.show();
@@ -46,7 +46,7 @@ class Application {
   }
 
   private _showPrimaryWindow(): void {
-    const browserWindow = BrowserWindow.getAllWindows()[0];
+    const browserWindow = BrowserWindow.getAllWindows().find((window) => window !== this._boardToolbar);
     if (browserWindow === undefined) return;
     if (browserWindow.isMinimized()) browserWindow.restore();
     browserWindow.show();
@@ -60,6 +60,7 @@ class Application {
     this._tray = null;
     await WindowManager.getInstance().forEachWindow((window) => window.browserWindow.hide());
     await gBackendProcess.dispose();
+    this._boardToolbar?.destroy();
     await WindowManager.getInstance().disposeAll();
     console.log("[main] Shutdown completed.");
     await gLogger.dispose();
@@ -103,7 +104,10 @@ class Application {
     console.log(`[main] Application started. Version: ${buildVersion}.`);
     if (!await this._ensureInstalled()) return;
     RpcObjectRegistry.register(BridgeRouter.getRouter());
-    await gBackendProcess.start();
+    const toolbar = WindowFactory.createBoardToolbar();
+    this._boardToolbar = toolbar;
+    await gBackendProcess.start(toolbar.getNativeWindowHandle().readUInt32LE());
+    await WindowFactory.loadBoardToolbar(toolbar);
     await WindowFactory.createWindow();
     this._createTray();
     app.on("activate", () => {
@@ -133,6 +137,7 @@ class Application {
   private _isShutdownStarted = false;
   private _isShutdownComplete = false;
   private _tray: Tray | null = null;
+  private _boardToolbar: BrowserWindow | null = null;
 }
 
 new Application().run();

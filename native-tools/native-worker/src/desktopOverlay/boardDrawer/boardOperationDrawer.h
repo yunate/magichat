@@ -1,6 +1,8 @@
 #pragma once
 
-#include "../iDrawer.h"
+#include "../graphics/iDrawer.h"
+#include "../graphics/llHookInputCapture.h"
+#include "boardConfig.h"
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -8,28 +10,25 @@
 
 namespace magichat::nativeWorker::desktopOverlay {
 
-enum class BoardOperationType { PENCIL, RECTANGLE };
-
 class BoardOperationDrawer : public IDrawer {
 public:
-  BoardOperationDrawer(const BoardConfig& config, std::function<void(HCURSOR)> onCursorChange)
+  BoardOperationDrawer(const BoardStrokeConfig& config, std::function<void(HCURSOR)> onCursorChange)
     : _config(config), _onCursorChange(std::move(onCursorChange)) {}
   virtual BoardOperationType getType() const = 0;
   virtual bool isFinished() const { return _isFinished; }
   bool isDirty() const override { return _isDirty; }
-  void apply(const Config&) override {}
-  bool onKeyboardEvent(const KeyboardEvent&) override { return false; }
+  virtual bool onMouseEvent(const MouseEvent& event) = 0;
+  virtual void onKeyboardEvent(const KeyboardEvent&) {}
   void onDisplayBoundsChange(const RECT&) override {}
+  virtual void onFinish() {
+    _isFinished = true;
+    setCursor(LoadCursorW(nullptr, IDC_CROSS));
+  }
 
 protected:
   virtual void onBegin() {
     _isFinished = false;
     setCursor(nullptr);
-  }
-
-  virtual void onFinish() {
-    _isFinished = true;
-    setCursor(LoadCursorW(nullptr, IDC_CROSS));
   }
 
   void setCursor(HCURSOR cursor) { _onCursorChange(cursor); }
@@ -44,7 +43,7 @@ protected:
     };
   }
 
-  const BoardConfig _config;
+  const BoardStrokeConfig _config;
   bool _isDirty = false;
   bool _isFinished = false;
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../llHookInputCapture.h"
+#include "../graphics/llHookInputCapture.h"
 #include <array>
 
 namespace magichat::nativeWorker::desktopOverlay {
@@ -13,6 +13,13 @@ public:
   }
 
   void resetSequence() { _hasPreviousPress = false; }
+
+  bool isCtrlDown() const { return isKeyDown(0x1d, VK_CONTROL, VK_LCONTROL, VK_RCONTROL); }
+  bool isAltDown() const { return isKeyDown(0x38, VK_MENU, VK_LMENU, VK_RMENU); }
+  bool isShiftDown() const {
+    return _keysDown[0x2a] || _keysDown[0x36] || _keysDown[512u + VK_SHIFT] ||
+      _keysDown[512u + VK_LSHIFT] || _keysDown[512u + VK_RSHIFT];
+  }
 
   bool onKeyboardEvent(const KeyboardEvent& event, ULONGLONG now) {
     const auto index = event.scanCode != 0
@@ -34,6 +41,11 @@ public:
   }
 
 private:
+  bool isKeyDown(UINT scanCode, UINT genericKey, UINT leftKey, UINT rightKey) const {
+    return _keysDown[scanCode] || _keysDown[scanCode + 256u] || _keysDown[512u + genericKey] ||
+      _keysDown[512u + leftKey] || _keysDown[512u + rightKey];
+  }
+
   PhysicalKey _key{};
   std::array<bool, 768> _keysDown{};
   UINT _previousKeyIndex = 0;

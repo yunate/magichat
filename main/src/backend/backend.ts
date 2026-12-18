@@ -1,4 +1,4 @@
-import type { BackendLifecycleServerRpcApi } from "../../../common/backend/backendRpcApi";
+import type { BackendLifecycleServerRpcApi, BoardToolbarWindow } from "../../../common/backend/backendRpcApi";
 import { applicationPathsOptionsSerializer, type ApplicationPathsOptions } from "../../../common/applicationPaths";
 import { createMessagePortPeer, type BridgeMessagePort } from "../../../common/ipc_bridge/messagePortPeer";
 import type { BackendBridgeConnectAccept } from "../../../common/ipc_bridge/messagePortProtocol";
@@ -16,7 +16,7 @@ export class Backend implements BackendLifecycleServerRpcApi {
     if (connection.source === "main" && this._mainPeer !== null) {
       throw new Error("Backend Main connection is already initialized");
     }
-    if (connection.source === "renderer" && this._mainPeer === null) {
+    if (connection.source !== "main" && this._mainPeer === null) {
       throw new Error("Backend Main connection is not initialized");
     }
     const router = BridgeRouter.getRouter();
@@ -36,7 +36,7 @@ export class Backend implements BackendLifecycleServerRpcApi {
     return process.pid;
   }
 
-  public async init(options: ApplicationPathsOptions): Promise<void> {
+  public async init(options: ApplicationPathsOptions, toolbar: BoardToolbarWindow): Promise<void> {
     applicationPathsOptionsSerializer.validate(options);
     gApplicationPaths.init(options);
     await gLogger.start();
@@ -44,7 +44,7 @@ export class Backend implements BackendLifecycleServerRpcApi {
     await gBackendPlatform.initialize(this._mainPeer);
     const { gBackendApplication } = await import("./application.js");
     this._application = gBackendApplication;
-    await gBackendApplication.start();
+    await gBackendApplication.start(toolbar);
   }
 
   public async shutdown(): Promise<void> {

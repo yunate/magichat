@@ -7,7 +7,7 @@ namespace magichat::nativeWorker::desktopOverlay {
 
 class PenDrawer final : public BoardOperationDrawer {
 public:
-  PenDrawer(const BoardConfig& config, std::function<void(HCURSOR)> onCursorChange)
+  PenDrawer(const PencilConfig& config, std::function<void(HCURSOR)> onCursorChange)
     : BoardOperationDrawer(config, std::move(onCursorChange)) {}
   BoardOperationType getType() const override { return BoardOperationType::PENCIL; }
   bool onMouseEvent(const MouseEvent& event) override;

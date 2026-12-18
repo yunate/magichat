@@ -1,0 +1,348 @@
+<script setup lang="ts">
+import { computed, onUnmounted, ref } from "vue";
+import { Check, Circle, Dot, GripVertical, PaintBucket, Pencil, Square, X } from "@lucide/vue";
+import { ChromePicker } from "vue-color";
+import "vue-color/style.css";
+import {
+  BoardOperationType,
+  DESKTOP_BOARD_CONFIG_KEY,
+  desktopBoardConfigSerializer,
+  type BoardButton,
+  type DesktopBoardConfig,
+  type RectangleShape,
+} from "../../../../common/config/desktopBoard";
+import { createBoardToolbarServerRpcObject, createConfigServerRpcObject } from "../../bridge/remote_rpc_objects/remoteServerRpcObjects";
+import { createMessagePortPeer } from "../../../../common/ipc_bridge/messagePortPeer";
+import { BridgeRouter } from "../../../../common/ipc_bridge/rpc";
+import { waitForBridgePorts } from "../../bridge/waitForBridgePorts";
+
+const shapes = [
+  { value: "rectangle", label: "方框", icon: Square },
+  { value: "circle", label: "圆形", icon: Circle },
+  { value: "ellipse", label: "椭圆", icon: Circle },
+] as const;
+const tools = [
+  { type: BoardOperationType.PENCIL, label: "铅笔", icon: Pencil },
+  { type: BoardOperationType.RECTANGLE, label: "方框", icon: Square },
+] as const;
+const selected = ref<DesktopBoardConfig>();
+const currentShape = computed(() => selected.value?.rectangle.shape ?? "rectangle");
+const expandedType = ref<BoardOperationType>();
+const draft = ref("");
+const draftWidth = ref<number>();
+const draftOpacity = ref<number>();
+const rgb = computed(() => [1, 3, 5].map((start) => parseInt(draft.value.slice(start, start + 2), 16)));
+const colors = [
+  "#161616", "#767676", "#ef4444", "#ff8a23", "#facc15", "#22c55e", "#06b6d4", "#3485ff", "#9954ed", "#ff6b8e",
+  "#ffffff", "#c4c4c4", "#ffaba5", "#ffd1a3", "#fff5a0", "#a3efad", "#9aebf4", "#a4caff", "#d6b5ff", "#ffc4df",
+];
+const activeTool = computed(() => tools.find((tool) => tool.type === expandedType.value));
+const stroke = computed(() => activeTool.value && selected.value?.[activeTool.value.type]);
+const saving = ref(false);
+const errorText = ref("");
+
+async function connect() {
+  const { ports: [port, backendPort], connectId } = await waitForBridgePorts(2);
+  if (!port || !backendPort) {
+    throw new Error("Missing toolbar bridge port");
+  }
+  const peer = createMessagePortPeer(port, connectId);
+  const backend = createMessagePortPeer(backendPort, connectId);
+  BridgeRouter.getRouter().startDispatchMessage(peer);
+  BridgeRouter.getRouter().startDispatchMessage(backend);
+  const [toolbar, config] = await Promise.all([createBoardToolbarServerRpcObject(peer), createConfigServerRpcObject(backend)]);
+  return { toolbar, config };
+}
+
+const server = connect();
+let dragOffset: { x: number; y: number } | undefined;
+
+function startDrag(event: PointerEvent): void {
+  if (event.button !== 0 || !(event.currentTarget instanceof HTMLElement)) {
+    return;
+  }
+  event.currentTarget.setPointerCapture(event.pointerId);
+  dragOffset = { x: event.screenX - window.screenX, y: event.screenY - window.screenY };
+}
+
+async function moveToolbar(event: PointerEvent): Promise<void> {
+  if (!dragOffset || !(event.buttons & 1)) {
+    return;
+  }
+  const x = Math.round(event.screenX - dragOffset.x);
+  const y = Math.round(event.screenY - dragOffset.y);
+  await (await server).toolbar.moveTo(x, y);
+}
+
+async function loadConfig(): Promise<void> {
+  try {
+    const json = await (await server).config.getJson(DESKTOP_BOARD_CONFIG_KEY);
+    if (!saving.value) {
+      selected.value = desktopBoardConfigSerializer.fromJson(json);
+      errorText.value = "";
+    }
+  } catch (error: unknown) {
+    errorText.value = "读取失败";
+    console.error(error);
+  }
+}
+
+function onVisibilityChange(): void {
+  if (document.hidden) {
+    draftWidth.value = undefined;
+    draftOpacity.value = undefined;
+    dragOffset = undefined;
+    expandedType.value = undefined;
+    draft.value = "";
+  } else {
+    void loadConfig();
+  }
+}
+
+void loadConfig();
+document.addEventListener("visibilitychange", onVisibilityChange);
+onUnmounted(() => document.removeEventListener("visibilitychange", onVisibilityChange));
+
+async function selectTool(button: BoardButton, type: BoardOperationType): Promise<void> {
+  draft.value = "";
+  draftWidth.value = undefined;
+  draftOpacity.value = undefined;
+  expandedType.value = expandedType.value === type ? undefined : type;
+  if (selected.value?.[button] !== type) {
+    await saveOperation({ button, type });
+  }
+}
+
+function updateRange(event: Event, field: "width" | "opacity"): void {
+  if (!(event.target instanceof HTMLInputElement)) {
+    return;
+  }
+  if (field === "width") {
+    draftWidth.value = event.target.valueAsNumber;
+  } else {
+    draftOpacity.value = event.target.valueAsNumber;
+  }
+}
+
+type ToolChange = { button: BoardButton; type: BoardOperationType } | { type: BoardOperationType; color: string }
+  | { shape: RectangleShape } | { filled: boolean } | { type: BoardOperationType; width: number } | { opacity: number };
+
+async function saveOperation(change: ToolChange): Promise<void> {
+  if (!selected.value || saving.value) {
+    return;
+  }
+  saving.value = true;
+  try {
+    const rpc = (await server).config;
+    await navigator.locks.request(DESKTOP_BOARD_CONFIG_KEY, async () => {
+      const config = desktopBoardConfigSerializer.fromJson(await rpc.getJson(DESKTOP_BOARD_CONFIG_KEY));
+      if ("button" in change) {
+        config[change.button] = change.type;
+      } else if ("shape" in change) {
+        config.rectangle.shape = change.shape;
+      } else if ("filled" in change) {
+        config.rectangle.filled = change.filled;
+      } else if ("width" in change) {
+        config[change.type].width = change.width;
+      } else if ("opacity" in change) {
+        config.rectangle.opacity = change.opacity;
+      } else {
+        config[change.type].color = change.color;
+      }
+      await rpc.setJson(DESKTOP_BOARD_CONFIG_KEY, desktopBoardConfigSerializer.toJson(config));
+      selected.value = config;
+      draftWidth.value = undefined;
+      draftOpacity.value = undefined;
+      if ("color" in change) {
+        draft.value = "";
+      }
+    });
+    errorText.value = "";
+  } catch (error) {
+    errorText.value = "保存失败";
+    console.error(error);
+  } finally {
+    saving.value = false;
+  }
+}
+</script>
+
+<template>
+  <div class="toolbar" @contextmenu.prevent>
+  <div class="tools" role="group" aria-label="画板工具">
+    <button
+      v-for="tool in tools"
+      :key="tool.type"
+      type="button"
+      :title="tool.label"
+      :aria-label="tool.label"
+      :aria-expanded="expandedType === tool.type"
+      :disabled="!selected || saving"
+      :class="{ left: selected?.left === tool.type, right: selected?.right === tool.type }"
+      @click="selectTool('left', tool.type)"
+      @contextmenu.prevent="selectTool('right', tool.type)"
+    >
+      <Circle v-if="tool.type === BoardOperationType.RECTANGLE && currentShape !== 'rectangle'"
+        :class="currentShape" :size="20" aria-hidden="true" />
+      <component v-else :is="tool.icon" :size="20" aria-hidden="true" />
+    </button>
+    <div class="drag-area" title="移动工具栏" @pointerdown="startDrag" @pointermove="moveToolbar"
+      @lostpointercapture="dragOffset = undefined">
+      <GripVertical :size="18" aria-hidden="true" />
+    </div>
+  </div>
+  <div v-if="activeTool && stroke && selected" class="settings" role="group" :aria-label="`${activeTool.label}设置`">
+    <div v-if="activeTool.type === BoardOperationType.RECTANGLE" class="modes" role="group" aria-label="方框样式">
+      <button type="button" title="点（仅边框）" aria-label="点（仅边框）" :aria-pressed="!selected.rectangle.filled"
+        :disabled="saving" @click="saveOperation({ filled: false })"><Dot :size="24" /></button>
+      <button type="button" title="填充" aria-label="填充" :aria-pressed="!!selected.rectangle.filled"
+        :disabled="saving" @click="saveOperation({ filled: true })"><PaintBucket :size="18" /></button>
+    </div>
+    <label v-else-if="activeTool.type === BoardOperationType.PENCIL" class="pencil-width" title="铅笔粗细">
+      <input type="range" min="1" max="24" step="1" aria-label="铅笔粗细" :disabled="saving"
+        :value="draftWidth ?? selected.pencil.width" @input="updateRange($event, 'width')"
+        @change="draftWidth !== undefined && saveOperation({ type: BoardOperationType.PENCIL, width: draftWidth })" />
+      <output>{{ draftWidth ?? selected.pencil.width }}px</output>
+    </label>
+    <button type="button" class="custom" :title="`${activeTool.label}颜色 ${stroke.color}`"
+      :aria-label="`${activeTool.label}自定义颜色`" :aria-expanded="!!draft" :disabled="saving"
+      :style="{ backgroundColor: draft || stroke.color }" @click="draft = draft ? '' : stroke.color"></button>
+    <div class="palette">
+      <button v-for="color in colors" :key="color" type="button" :style="{ backgroundColor: color }"
+        :aria-label="color" :title="color" :aria-pressed="stroke.color.toLowerCase() === color"
+        :disabled="saving" @click="saveOperation({ type: activeTool.type, color })"></button>
+    </div>
+  </div>
+  <div v-if="expandedType === BoardOperationType.RECTANGLE" class="shapes" role="group" aria-label="形状">
+    <span>形状</span>
+    <button v-for="shape in shapes" :key="shape.value" type="button" :title="shape.label" :aria-label="shape.label"
+      :aria-pressed="currentShape === shape.value" :disabled="saving"
+      @click="currentShape !== shape.value && saveOperation({ shape: shape.value })">
+      <component :is="shape.icon" :class="shape.value" :size="18" aria-hidden="true" />
+    </button>
+  </div>
+  <div v-if="expandedType === BoardOperationType.RECTANGLE && selected" class="rectangle-settings">
+    <label v-if="!selected.rectangle.filled">
+      线宽
+      <input type="range" min="1" max="24" step="1" aria-label="方框线宽" :disabled="saving"
+        :value="draftWidth ?? selected.rectangle.width" @input="updateRange($event, 'width')"
+        @change="draftWidth !== undefined && saveOperation({ type: BoardOperationType.RECTANGLE, width: draftWidth })" />
+      <output>{{ draftWidth ?? selected.rectangle.width }}px</output>
+    </label>
+    <label>
+      不透明度
+      <input type="range" min="10" max="100" step="1" aria-label="方框不透明度" :disabled="saving"
+        :value="draftOpacity ?? selected.rectangle.opacity" @input="updateRange($event, 'opacity')"
+        @change="draftOpacity !== undefined && saveOperation({ opacity: draftOpacity })" />
+      <output>{{ draftOpacity ?? selected.rectangle.opacity }}%</output>
+    </label>
+  </div>
+  <div v-if="draft && activeTool" class="picker">
+    <ChromePicker v-model="draft" disable-alpha disable-fields />
+    <div class="values">
+      <output v-for="(channel, index) in ['R', 'G', 'B']" :key="channel">{{ channel }} {{ rgb[index] }}</output>
+      <button type="button" title="取消" aria-label="取消" :disabled="saving" @click="draft = ''"><X :size="16" /></button>
+      <button type="button" title="应用颜色" aria-label="应用颜色" :disabled="saving" @click="saveOperation({ type: activeTool.type, color: draft })"><Check :size="17" /></button>
+    </div>
+  </div>
+    <span v-if="errorText" role="alert">{{ errorText }}</span>
+  </div>
+</template>
+
+<style scoped>
+:global(body) {
+  margin: 0;
+  overflow: hidden;
+}
+
+.toolbar {
+  position: relative;
+  box-sizing: border-box;
+  padding: 3px;
+  border: 1px solid #525252;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #242424;
+  user-select: none;
+}
+
+.tools, .settings {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tools { height: 40px; }
+.drag-area { flex: 1; height: 100%; display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; color: #aaa; cursor: move; touch-action: none; }
+.tools > button { flex: 0 0 44px; height: 40px; }
+.tools > button[aria-expanded="true"] { background: #325675; color: #e3f4ff; }
+.settings { margin-top: 3px; padding: 5px 4px 1px; border-top: 1px solid #484848; gap: 10px; }
+.modes, .pencil-width { display: flex; align-items: center; flex: 0 0 110px; gap: 4px; }
+.modes button { height: 36px; }
+.modes button[aria-pressed="true"], .shapes button[aria-pressed="true"] { background: #325675; color: #e3f4ff; }
+.shapes { display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 4px; color: #ddd; font: 12px "Microsoft YaHei", sans-serif; }
+.shapes span { margin-right: 6px; }
+.shapes button { height: 30px; }
+.ellipse { transform: scale(1.2, 0.72); }
+.rectangle-settings {
+  display: flex;
+  gap: 14px;
+  margin: 3px 4px 0;
+  height: 32px;
+  border-top: 1px solid #484848;
+  color: #ddd;
+  font: 12px "Microsoft YaHei", sans-serif;
+}
+.rectangle-settings label { display: flex; align-items: center; gap: 6px; flex: 1; white-space: nowrap; }
+.rectangle-settings input { flex: 1; min-width: 0; width: 0; }
+input[type="range"] { margin: 0; accent-color: #86c9ff; cursor: pointer; }
+.pencil-width input { width: 74px; }
+.pencil-width output, .rectangle-settings output { width: 32px; color: #eee; text-align: right; font: 12px Consolas, monospace; }
+.custom { flex: 0 0 36px; height: 36px; border: 1px solid #888; box-shadow: inset 0 0 0 2px #181818; }
+.custom[aria-expanded="true"], .custom:hover { border-color: white; }
+.picker { margin-top: 6px; color-scheme: dark; }
+.picker > .vc-chrome-picker { width: 100%; box-shadow: none; }
+.picker :deep(.vc-chrome-picker > :last-child) { background: #242424; }
+.values { display: flex; gap: 4px; align-items: center; padding: 6px 2px 2px; }
+.values output { flex: 1; color: #eee; text-align: center; font: 12px/28px Consolas, monospace; background: #353535; border-radius: 3px; }
+.values button { flex: 0 0 30px; height: 28px; }
+.values button:last-child { background: #216d55; }
+.palette { display: grid; grid-template-columns: repeat(10, 18px); gap: 2px; }
+.palette button { width: 18px; height: 18px; padding: 0; border-radius: 2px; box-shadow: inset 0 0 0 1px #ffffff26; }
+.palette button:hover, .palette button[aria-pressed="true"] { outline: 1px solid white; outline-offset: -2px; box-shadow: inset 0 0 0 3px #171717; }
+
+button {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #fafafa;
+  cursor: pointer;
+}
+
+button:hover { background: #404040; }
+button:active { background: #181818; }
+button:focus-visible { outline: 2px solid #eee; outline-offset: -2px; }
+.left::before, .right::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff4747;
+}
+.left::before { left: 3px; }
+.right::after { right: 3px; }
+[role="alert"] {
+  position: absolute;
+  inset: auto 0 0;
+  text-align: center;
+  font: 11px/13px "Microsoft YaHei", sans-serif;
+  background: #651e24;
+  color: white;
+  pointer-events: none;
+}
+</style>

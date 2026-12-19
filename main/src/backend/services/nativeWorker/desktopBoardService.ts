@@ -5,11 +5,16 @@ import { NativeWorkerFeatureService } from "./nativeWorkerFeatureService";
 import { NativeWorkerMessageId } from "./nativeWorkerProtocol";
 
 export class DesktopBoardService extends NativeWorkerFeatureService implements DesktopBoardServerRpcApi {
-  public async finishCurrentOperation(): Promise<void> {
-    const result = await this._workerService.send(NativeWorkerMessageId.DESKTOP_BOARD_FINISH_CURRENT_OPERATION, Buffer.alloc(0));
-    if (result !== null && result.length !== 0) {
-      throw new Error("Invalid desktop board operation completion response.");
-    }
+  public finishCurrentOperation(): Promise<void> {
+    return this._sendCommand(NativeWorkerMessageId.DESKTOP_BOARD_FINISH_CURRENT_OPERATION);
+  }
+
+  public undo(): Promise<void> {
+    return this._sendCommand(NativeWorkerMessageId.DESKTOP_BOARD_UNDO);
+  }
+
+  public redo(): Promise<void> {
+    return this._sendCommand(NativeWorkerMessageId.DESKTOP_BOARD_REDO);
   }
 
   public async listFonts(): Promise<string[]> {
@@ -63,6 +68,13 @@ export class DesktopBoardService extends NativeWorkerFeatureService implements D
     if (request === null) throw new Error("Desktop board configuration is not available.");
     const result = await this._workerService.send(request.id, request.message);
     if (result !== null && result.length !== 0) throw new Error("Invalid desktop board configuration response.");
+  }
+
+  private async _sendCommand(id: NativeWorkerMessageId): Promise<void> {
+    const result = await this._workerService.send(id, Buffer.alloc(0));
+    if (result !== null && result.length !== 0) {
+      throw new Error("Invalid desktop board command response.");
+    }
   }
 
   private _config: DesktopBoardConfig | null = null;

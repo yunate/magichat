@@ -1,4 +1,5 @@
 #include "boardRender.h"
+#include "arrowDrawer.h"
 #include "penDrawer.h"
 #include "rectangleDrawer.h"
 #include "textEditDrawer.h"
@@ -89,6 +90,9 @@ void BoardRender::createOperation(MouseButton button) {
     case BoardOperationType::RECTANGLE:
       _currentDrawer = std::make_unique<RectangleDrawer>(_config.rectangle, _onCursorChange);
       return;
+    case BoardOperationType::ARROW:
+      _currentDrawer = std::make_unique<ArrowDrawer>(_config.arrow, _onCursorChange);
+      return;
     case BoardOperationType::TEXT: {
       auto drawer = std::make_unique<TextEditDrawer>(_config.text, displayBounds(), _onCursorChange);
       _textEditDrawer = drawer.get();
@@ -116,7 +120,9 @@ void BoardRender::finishOperation() {
     return;
   }
   std::unique_ptr<IDrawer> result;
-  if (_textEditDrawer) {
+  if (_currentDrawer->isCancelled()) {
+    resetCurrentDrawer();
+  } else if (_textEditDrawer) {
     result = _textEditDrawer->takeResult();
     resetCurrentDrawer();
   } else {
@@ -152,13 +158,18 @@ void BoardRender::redo() {
 }
 
 void BoardRender::onMouseEvent(const MouseEvent& event) {
-  if (!_currentDrawer) {
-    if (event.type != MouseEventType::BUTTON_DOWN ||
-      (event.button != MouseButton::LEFT && event.button != MouseButton::RIGHT)) {
+  if (_currentDrawer) {
+    const bool consumed = _currentDrawer->onMouseEvent(event);
+    finishOperation();
+    if (consumed || _currentDrawer) {
       return;
     }
-    createOperation(event.button);
   }
+  if (event.type != MouseEventType::BUTTON_DOWN ||
+      (event.button != MouseButton::LEFT && event.button != MouseButton::RIGHT)) {
+    return;
+  }
+  createOperation(event.button);
   _currentDrawer->onMouseEvent(event);
   finishOperation();
 }

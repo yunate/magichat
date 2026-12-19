@@ -41,13 +41,18 @@ bool RectangleDrawer::onMouseEvent(const MouseEvent& event) {
   }
   setPoints(_start, _shape == RectangleShape::CIRCLE ? RectEditControl::squareEnd(_start, position) : position);
   if (isRelease) {
-    if (_start.x == _end.x || _start.y == _end.y) {
+    if (!hasArea()) {
       onFinish();
     } else {
       enterEditing(position);
     }
   }
   return true;
+}
+
+void RectangleDrawer::onFinish() {
+  _isCancelled = !hasArea();
+  EditableDrawer::onFinish();
 }
 
 void RectangleDrawer::setPoints(POINT start, POINT end) {
@@ -81,9 +86,13 @@ RECT RectangleDrawer::drawControl(Surface& surface) const {
 }
 
 RECT RectangleDrawer::draw(Surface& surface) {
-  if (_button == MouseButton::NONE) {
+  if (_button == MouseButton::NONE || isCancelled()) {
     _isDirty = false;
     return {};
+  }
+  if (!hasArea()) {
+    _isDirty = false;
+    return drawControl(surface);
   }
   const POINT minimum{std::min(_start.x, _end.x), std::min(_start.y, _end.y)};
   const POINT maximum{std::max(_start.x, _end.x), std::max(_start.y, _end.y)};
@@ -93,7 +102,7 @@ RECT RectangleDrawer::draw(Surface& surface) {
       static_cast<float>(maximum.x) - minimum.x, static_cast<float>(maximum.y) - minimum.y);
     const Gdiplus::Color color((static_cast<Gdiplus::ARGB>(_config.opacity * 255 / 100) << 24) | _config.color);
     surface.withGraphics([&](Gdiplus::Graphics& graphics) {
-      if (_filled && minimum.x != maximum.x && minimum.y != maximum.y) {
+      if (_filled) {
         Gdiplus::SolidBrush brush(color);
         requireGraphics(brush.GetLastStatus());
         requireGraphics(_shape == RectangleShape::RECTANGLE
@@ -105,19 +114,8 @@ RECT RectangleDrawer::draw(Surface& surface) {
       requireGraphics(pen.SetLineJoin(Gdiplus::LineJoinRound));
       requireGraphics(pen.SetStartCap(Gdiplus::LineCapRound));
       requireGraphics(pen.SetEndCap(Gdiplus::LineCapRound));
-      if (minimum.x == maximum.x && minimum.y == maximum.y) {
-        Gdiplus::SolidBrush brush(color);
-        requireGraphics(brush.GetLastStatus());
-        const auto width = static_cast<float>(_config.width);
-        requireGraphics(graphics.FillEllipse(&brush, static_cast<float>(minimum.x) - width * 0.5f,
-          static_cast<float>(minimum.y) - width * 0.5f, width, width));
-      } else if (minimum.x == maximum.x || minimum.y == maximum.y) {
-        requireGraphics(graphics.DrawLine(&pen, static_cast<float>(_start.x), static_cast<float>(_start.y),
-          static_cast<float>(_end.x), static_cast<float>(_end.y)));
-      } else {
-        requireGraphics(_shape == RectangleShape::RECTANGLE
-          ? graphics.DrawRectangle(&pen, frame) : graphics.DrawEllipse(&pen, frame));
-      }
+      requireGraphics(_shape == RectangleShape::RECTANGLE
+        ? graphics.DrawRectangle(&pen, frame) : graphics.DrawEllipse(&pen, frame));
     });
   }
   if (!_isFinished) {

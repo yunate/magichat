@@ -17,7 +17,26 @@ static BoardOperationType parseTool(const std::string& tool) {
   if (tool == "text") {
     return BoardOperationType::TEXT;
   }
+  if (tool == "arrow") {
+    return BoardOperationType::ARROW;
+  }
   throw std::runtime_error("Invalid desktop board tool.");
+}
+
+static ArrowStyle parseArrowStyle(const std::string& style) {
+  if (style == "solid") {
+    return ArrowStyle::SOLID;
+  }
+  if (style == "open") {
+    return ArrowStyle::OPEN;
+  }
+  if (style == "double") {
+    return ArrowStyle::DOUBLE;
+  }
+  if (style == "line") {
+    return ArrowStyle::LINE;
+  }
+  throw std::runtime_error("Invalid desktop board arrow style.");
 }
 
 static TextConfig parseText(const json::Object& config) {
@@ -90,6 +109,10 @@ std::optional<BoardConfig> BoardConfig::parseConfig(const std::string& text) {
     static_cast<dd::u32>(toolbarProcessId)};
   if (fields.contains("text") || config.left == BoardOperationType::TEXT || config.right == BoardOperationType::TEXT) {
     config.text = parseText(json::as_obj(fields.at("text")));
+  }
+  if (fields.contains("arrow") || config.left == BoardOperationType::ARROW || config.right == BoardOperationType::ARROW) {
+    const auto& arrow = json::as_obj(fields.at("arrow"));
+    config.arrow = {parseStroke(arrow), parseArrowStyle(json::as_str(arrow, "style"))};
   }
   return config;
 }

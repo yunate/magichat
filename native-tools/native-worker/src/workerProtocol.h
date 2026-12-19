@@ -14,6 +14,8 @@ enum class MessageId : dd::u32 {
   DESKTOP_BOARD_UPDATE_CONFIG = 4,
   DESKTOP_BOARD_FINISH_CURRENT_OPERATION = 5,
   DESKTOP_BOARD_LIST_FONTS = 6,
+  DESKTOP_BOARD_UNDO = 7,
+  DESKTOP_BOARD_REDO = 8,
 };
 
 enum class HostMessageId : dd::u32 {

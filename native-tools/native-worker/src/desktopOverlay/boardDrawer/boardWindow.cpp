@@ -56,6 +56,18 @@ void BoardWindow::finishCurrentOperation() {
   }
 }
 
+void BoardWindow::undo() {
+  if (_renderer) {
+    _renderer->undo();
+  }
+}
+
+void BoardWindow::redo() {
+  if (_renderer) {
+    _renderer->redo();
+  }
+}
+
 void BoardWindow::setActive(bool isActive) {
   _isActive = isActive;
   _syncResources();
@@ -110,9 +122,13 @@ void BoardWindow::_detachToolbar() {
   }
 }
 
+bool BoardWindow::_hitToolbar(POINT position) const {
+  return _toolbarHwnd && GetAncestor(WindowFromPoint(position), GA_ROOT) == _toolbarHwnd;
+}
+
 bool BoardWindow::_routeToToolbar(const MouseEvent& event) {
   if (_pressedButtons == 0) {
-    _isToolbarGesture = _toolbarHwnd && GetAncestor(WindowFromPoint({event.positionX, event.positionY}), GA_ROOT) == _toolbarHwnd;
+    _isToolbarGesture = _hitToolbar({event.positionX, event.positionY});
   }
   const auto mask = 1u << static_cast<unsigned>(event.button);
   if (event.type == MouseEventType::BUTTON_DOWN) {
@@ -176,9 +192,9 @@ bool BoardWindow::onKeyboardEvent(const KeyboardEvent& event) {
       _wakeKey.isCtrlDown() && !_wakeKey.isShiftDown() && !_wakeKey.isAltDown()) {
     if (event.isDown) {
       if (event.virtualKey == 'Z') {
-        _renderer->undo();
+        undo();
       } else {
-        _renderer->redo();
+        redo();
       }
     }
   } else {
@@ -200,8 +216,12 @@ void BoardWindow::draw() {
     native::requireWindows(dd::ddwindow_utils::raise_window(m_hWnd), "Raise desktop board window");
     _lastRaiseTime = now;
   } else if (now - _lastRaiseTime >= RAISE_INTERVAL_MS) {
-    native::requireWindows(dd::ddwindow_utils::raise_window(m_hWnd), "Raise desktop board window");
     _lastRaiseTime = now;
+    POINT cursor{};
+    if (GetCursorPos(&cursor) && _hitToolbar(cursor)) {
+      return;
+    }
+    native::requireWindows(dd::ddwindow_utils::raise_window(m_hWnd), "Raise desktop board window");
   }
 }
 

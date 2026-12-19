@@ -17,6 +17,8 @@ public:
   void applyConfig(const BoardConfig& config);
   void setActive(bool isActive);
   void finishCurrentOperation();
+  void undo();
+  void redo();
   bool isActive() const { return _isActive; }
   bool onMouseEvent(const MouseEvent& event);
   bool onKeyboardEvent(const KeyboardEvent& event);
@@ -27,6 +29,7 @@ private:
   void _syncResources();
   void _attachToolbar();
   void _detachToolbar();
+  bool _hitToolbar(POINT position) const;
   bool _routeToToolbar(const MouseEvent& event);
   void setCursor(HCURSOR cursor);
   void draw();

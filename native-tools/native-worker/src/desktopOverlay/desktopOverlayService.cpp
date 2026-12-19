@@ -54,6 +54,14 @@ std::optional<std::string> DesktopOverlayService::onPipeMessage(MessageId id, co
     _board.finishCurrentOperation();
     return std::string{};
   }
+  if (id == MessageId::DESKTOP_BOARD_UNDO) {
+    _board.undo();
+    return std::string{};
+  }
+  if (id == MessageId::DESKTOP_BOARD_REDO) {
+    _board.redo();
+    return std::string{};
+  }
   if (id != MessageId::MOUSE_TRAIL_UPDATE_CONFIG && id != MessageId::DESKTOP_BOARD_UPDATE_CONFIG) {
     return std::nullopt;
   }

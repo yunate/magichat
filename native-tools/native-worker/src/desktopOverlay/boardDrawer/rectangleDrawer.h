@@ -10,10 +10,12 @@ public:
     : EditableDrawer(config, std::move(onCursorChange)), _filled(config.filled), _shape(config.shape) {}
   BoardOperationType getType() const override { return BoardOperationType::RECTANGLE; }
   bool onMouseEvent(const MouseEvent& event) override;
+  void onFinish() override;
   RECT draw(Surface& surface) override;
   void clear() override;
 
 private:
+  bool hasArea() const { return _start.x != _end.x && _start.y != _end.y; }
   RECT drawControl(Surface& surface) const override;
   EditHitTest hitTest(POINT position) const override;
   void onMove(POINT offset) override;

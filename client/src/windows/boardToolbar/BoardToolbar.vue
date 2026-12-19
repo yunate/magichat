@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from "vue";
-import { Bold, Check, ChevronDown, Circle, Dot, GripVertical, Italic, Minus, PaintBucket, Pencil, Plus, Square, Type, Underline, X } from "@lucide/vue";
+import { computed, h, onUnmounted, ref } from "vue";
+import {
+  Bold, Check, ChevronDown, Circle, Dot, GripVertical, Italic, Minus, MoveHorizontal,
+  MoveRight, PaintBucket, Pencil, Plus, Redo2, Square, Type, Underline, Undo2, X,
+} from "@lucide/vue";
 import { ChromePicker } from "vue-color";
 import "vue-color/style.css";
 import {
   BoardOperationType,
   DESKTOP_BOARD_CONFIG_KEY,
   desktopBoardConfigSerializer,
+  type ArrowStyle,
   type BoardButton,
   type DesktopBoardConfig,
   type RectangleShape,
@@ -22,10 +26,23 @@ const shapes = [
   { value: "circle", label: "圆形", icon: Circle },
   { value: "ellipse", label: "椭圆", icon: Circle },
 ] as const;
+function TaperedArrow({ size }: { size: number }) {
+  return h("svg", { class: "tapered-arrow", width: size, height: size, viewBox: "0 0 24 24", fill: "currentColor", "aria-hidden": true }, [
+    h("path", { d: "M1 11.5 15 9.5 15 6 23 12 15 18 15 14.5 1 12.5Z" }),
+  ]);
+}
+
+const arrowStyles = [
+  { value: "line", label: "直线", icon: Minus },
+  { value: "solid", label: "实心箭头", icon: TaperedArrow },
+  { value: "open", label: "开放箭头", icon: MoveRight },
+  { value: "double", label: "双向箭头", icon: MoveHorizontal },
+] as const;
 const tools = [
   { type: BoardOperationType.PENCIL, label: "铅笔", icon: Pencil },
   { type: BoardOperationType.RECTANGLE, label: "方框", icon: Square },
   { type: BoardOperationType.TEXT, label: "文字", icon: Type },
+  { type: BoardOperationType.ARROW, label: "箭头", icon: TaperedArrow },
 ] as const;
 const textModes = [
   { key: "bold", label: "粗体", icon: Bold },
@@ -117,6 +134,17 @@ void loadConfig();
 document.addEventListener("visibilitychange", onVisibilityChange);
 onUnmounted(() => document.removeEventListener("visibilitychange", onVisibilityChange));
 
+async function applyHistory(action: "undo" | "redo"): Promise<void> {
+  try {
+    const { board } = await server;
+    await board[action]();
+    errorText.value = "";
+  } catch (error: unknown) {
+    errorText.value = action === "undo" ? "撤销失败" : "重做失败";
+    console.error(error);
+  }
+}
+
 async function selectTool(button: BoardButton, type: BoardOperationType): Promise<void> {
   isFontListOpen.value = false;
   draftSize.value = undefined;
@@ -157,7 +185,8 @@ function updateRange(event: Event, field: "width" | "opacity" | "fontSize"): voi
 }
 
 type ToolChange = { button: BoardButton; type: BoardOperationType } | { type: BoardOperationType; color: string }
-  | { shape: RectangleShape } | { filled: boolean } | { type: BoardOperationType.PENCIL | BoardOperationType.RECTANGLE; width: number }
+  | { shape: RectangleShape } | { filled: boolean } | { arrowStyle: ArrowStyle }
+  | { type: BoardOperationType.PENCIL | BoardOperationType.RECTANGLE | BoardOperationType.ARROW; width: number }
   | { type: BoardOperationType; opacity: number } | { text: Partial<TextConfig> };
 
 async function saveOperation(change: ToolChange): Promise<void> {
@@ -182,6 +211,8 @@ async function saveOperation(change: ToolChange): Promise<void> {
         Object.assign(config.text, change.text);
       } else if ("shape" in change) {
         config.rectangle.shape = change.shape;
+      } else if ("arrowStyle" in change) {
+        config.arrow.style = change.arrowStyle;
       } else if ("filled" in change) {
         config.rectangle.filled = change.filled;
       } else if ("width" in change) {
@@ -229,6 +260,13 @@ async function saveOperation(change: ToolChange): Promise<void> {
         :class="currentShape" :size="20" aria-hidden="true" />
       <component v-else :is="tool.icon" :size="20" aria-hidden="true" />
     </button>
+    <span class="divider" aria-hidden="true"></span>
+    <button type="button" title="撤销" aria-label="撤销" :disabled="!selected || saving" @click="applyHistory('undo')">
+      <Undo2 :size="20" aria-hidden="true" />
+    </button>
+    <button type="button" title="重做" aria-label="重做" :disabled="!selected || saving" @click="applyHistory('redo')">
+      <Redo2 :size="20" aria-hidden="true" />
+    </button>
     <div class="drag-area" title="移动工具栏" @pointerdown="startDrag" @pointermove="moveToolbar"
       @lostpointercapture="dragOffset = undefined">
       <GripVertical :size="18" aria-hidden="true" />
@@ -240,6 +278,12 @@ async function saveOperation(change: ToolChange): Promise<void> {
         :disabled="saving" @click="saveOperation({ filled: false })"><Dot :size="24" /></button>
       <button type="button" title="填充" aria-label="填充" :aria-pressed="!!selected.rectangle.filled"
         :disabled="saving" @click="saveOperation({ filled: true })"><PaintBucket :size="18" /></button>
+    </div>
+    <div v-else-if="activeTool.type === BoardOperationType.ARROW" class="modes arrow-styles" role="group" aria-label="箭头样式">
+      <button v-for="style in arrowStyles" :key="style.value" type="button" :title="style.label" :aria-label="style.label"
+        :aria-pressed="selected.arrow.style === style.value" :disabled="saving" @click="saveOperation({ arrowStyle: style.value })">
+        <component :is="style.icon" :size="18" aria-hidden="true" />
+      </button>
     </div>
     <label v-else-if="activeTool.type === BoardOperationType.PENCIL" class="pencil-width" title="铅笔粗细">
       <input type="range" min="1" max="24" step="1" aria-label="铅笔粗细" :disabled="saving"
@@ -289,12 +333,12 @@ async function saveOperation(change: ToolChange): Promise<void> {
     </div>
   </template>
   <div v-if="activeTool && activeTool.type !== BoardOperationType.PENCIL && selected && stroke" class="rectangle-settings">
-    <label v-if="activeTool.type === BoardOperationType.RECTANGLE && !selected.rectangle.filled">
+    <label v-if="activeTool.type === BoardOperationType.ARROW || (activeTool.type === BoardOperationType.RECTANGLE && !selected.rectangle.filled)">
       线宽
-      <input type="range" min="1" max="24" step="1" aria-label="方框线宽" :disabled="saving"
-        :value="draftWidth ?? selected.rectangle.width" @input="updateRange($event, 'width')"
-        @change="draftWidth !== undefined && saveOperation({ type: BoardOperationType.RECTANGLE, width: draftWidth })" />
-      <output>{{ draftWidth ?? selected.rectangle.width }}px</output>
+      <input type="range" min="1" max="24" step="1" :aria-label="`${activeTool.label}线宽`" :disabled="saving"
+        :value="draftWidth ?? selected[activeTool.type].width" @input="updateRange($event, 'width')"
+        @change="draftWidth !== undefined && saveOperation({ type: activeTool.type, width: draftWidth })" />
+      <output>{{ draftWidth ?? selected[activeTool.type].width }}px</output>
     </label>
     <label>
       不透明度
@@ -339,12 +383,16 @@ async function saveOperation(change: ToolChange): Promise<void> {
   gap: 4px;
 }
 .tools { height: 40px; }
+.divider { width: 1px; height: 22px; margin: 0 4px; background: #525252; }
 .drag-area { flex: 1; height: 100%; display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; color: #aaa; cursor: move; touch-action: none; }
 .tools > button { flex: 0 0 44px; height: 40px; }
+.tools .tapered-arrow { transform: rotate(-45deg) scale(1.2); }
 .tools > button[aria-expanded="true"] { background: #325675; color: #e3f4ff; }
 .settings { margin-top: 3px; padding: 5px 4px 1px; border-top: 1px solid #484848; gap: 10px; }
 .modes, .pencil-width { display: flex; align-items: center; flex: 0 0 110px; gap: 4px; }
 .modes button { height: 36px; }
+.arrow-styles { gap: 2px; }
+.arrow-styles button { padding: 0; }
 .typography { display: grid; grid-template-columns: 1fr 28px 84px 28px 40px; gap: 4px; padding: 4px; align-items: center; color: #eee; font: 12px Consolas, monospace; }
 .typography button, .font-list button { height: 28px; font: 12px "Microsoft YaHei UI", sans-serif; }
 .typography .family { display: flex; justify-content: space-between; min-width: 0; background: #363636; }

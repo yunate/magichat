@@ -1,4 +1,5 @@
 #include "rectEditControl.h"
+#include "editHandle.h"
 #include "../graphics/gdiPlus.h"
 #include "../graphics/surface.h"
 
@@ -132,19 +133,8 @@ RECT RectEditControl::drawControl(Surface& surface, POINT start, POINT end) {
     requireGraphics(graphics.DrawRectangle(&line, static_cast<int>(left), static_cast<int>(top),
       static_cast<int>(right - left), static_cast<int>(bottom - top)));
   });
-  auto* pixels = reinterpret_cast<DWORD*>(surface.pixels());
   for (const auto point : controlPoints(start, end)) {
-    const RECT handle{point.x - 3, point.y - 3, point.x + 4, point.y + 4};
-    RECT visible{};
-    if (!IntersectRect(&visible, &handle, &canvas)) {
-      continue;
-    }
-    for (auto row = visible.top; row < visible.bottom; ++row) {
-      for (auto column = visible.left; column < visible.right; ++column) {
-        const bool border = std::abs(column - point.x) == 3 || std::abs(row - point.y) == 3;
-        pixels[row * surface.width() + column] = border ? 0xffffffffu : 0xff242424u;
-      }
-    }
+    drawEditHandle(surface, point);
   }
   return bounds;
 }

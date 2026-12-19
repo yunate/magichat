@@ -6,7 +6,7 @@
 
 namespace magichat::nativeWorker::desktopOverlay {
 
-enum class BoardOperationType { PENCIL, RECTANGLE, TEXT };
+enum class BoardOperationType { PENCIL, RECTANGLE, TEXT, ARROW };
 
 struct TextConfig {
   std::wstring fontFamily = L"Microsoft YaHei UI";
@@ -26,6 +26,12 @@ struct BoardStrokeConfig {
 };
 
 using PencilConfig = BoardStrokeConfig;
+enum class ArrowStyle { LINE, SOLID, OPEN, DOUBLE };
+
+struct ArrowConfig : BoardStrokeConfig {
+  ArrowStyle style = ArrowStyle::SOLID;
+};
+
 enum class RectangleShape { RECTANGLE, CIRCLE, ELLIPSE };
 
 struct RectangleConfig : BoardStrokeConfig {
@@ -44,6 +50,7 @@ struct BoardConfig {
   dd::u32 toolbarHandle = 0;
   dd::u32 toolbarProcessId = 0;
   TextConfig text{};
+  ArrowConfig arrow{};
 };
 
 }

@@ -46,7 +46,7 @@ bool EditableDrawer::onMouseEvent(const MouseEvent& event) {
   _hitTest = hitTest(position);
   if (_hitTest.type == EditType::NONE) {
     onFinish();
-    return true;
+    return false;
   }
   _previousPoint = position;
   _dragButton = event.button;
@@ -72,6 +72,7 @@ void EditableDrawer::clear() {
   resetDrag();
   _editing = false;
   _isFinished = false;
+  _isCancelled = false;
   _isDirty = true;
   setCursor(LoadCursorW(nullptr, IDC_CROSS));
 }

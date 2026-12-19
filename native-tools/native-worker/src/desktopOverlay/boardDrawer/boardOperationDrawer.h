@@ -16,6 +16,7 @@ public:
     : _config(config), _onCursorChange(std::move(onCursorChange)) {}
   virtual BoardOperationType getType() const = 0;
   virtual bool isFinished() const { return _isFinished; }
+  bool isCancelled() const { return _isCancelled; }
   bool isDirty() const override { return _isDirty; }
   virtual bool onMouseEvent(const MouseEvent& event) = 0;
   void onDisplayBoundsChange(const RECT&) override {}
@@ -27,6 +28,7 @@ public:
 protected:
   virtual void onBegin() {
     _isFinished = false;
+    _isCancelled = false;
   }
 
   void setCursor(HCURSOR cursor) { _onCursorChange(cursor); }
@@ -44,6 +46,7 @@ protected:
   const BoardStrokeConfig _config;
   bool _isDirty = false;
   bool _isFinished = false;
+  bool _isCancelled = false;
 
 private:
   std::function<void(HCURSOR)> _onCursorChange;

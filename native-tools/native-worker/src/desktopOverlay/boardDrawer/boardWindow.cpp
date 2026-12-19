@@ -1,4 +1,6 @@
 #include "boardWindow.h"
+#include "../../app.h"
+#include "../../workerProtocol.h"
 #include <ddbase/windows/ddmoudle_utils.h>
 #include <ddwin/ddwindow_utils.hpp>
 #include <dwmapi.h>
@@ -68,6 +70,12 @@ void BoardWindow::redo() {
   }
 }
 
+void BoardWindow::setNextNumber(unsigned value) {
+  if (_renderer) {
+    _renderer->setNextNumber(value);
+  }
+}
+
 void BoardWindow::setActive(bool isActive) {
   _isActive = isActive;
   _syncResources();
@@ -78,6 +86,7 @@ void BoardWindow::_syncResources() {
   if (_isActive) {
     if (!_renderer) {
       _renderer = std::make_unique<BoardRender>(_config, [this](HCURSOR cursor) { setCursor(cursor); });
+      _publishedNumber = 0;
     }
     native::requireWindows(init_window(), "Create desktop board window");
     _attachToolbar();
@@ -209,6 +218,12 @@ void BoardWindow::setCursor(HCURSOR cursor) {
 }
 
 void BoardWindow::draw() {
+  const auto number = nextNumber();
+  if (_publishedNumber != number && App::get_instance().hasSocket()) {
+    const auto id = static_cast<dd::u32>(HostMessageId::DESKTOP_BOARD_NEXT_NUMBER);
+    App::get_instance().getSocket().send(encodeUInt32(id) + static_cast<char>(number));
+    _publishedNumber = number;
+  }
   const bool hasDrawn = _renderer->draw(m_hWnd);
   const auto now = GetTickCount64();
   if (hasDrawn && !dd::ddwindow_utils::is_show(m_hWnd)) {

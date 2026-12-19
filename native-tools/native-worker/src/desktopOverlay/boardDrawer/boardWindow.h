@@ -19,6 +19,8 @@ public:
   void finishCurrentOperation();
   void undo();
   void redo();
+  unsigned nextNumber() const { return _renderer ? _renderer->nextNumber() : 1; }
+  void setNextNumber(unsigned value);
   bool isActive() const { return _isActive; }
   bool onMouseEvent(const MouseEvent& event);
   bool onKeyboardEvent(const KeyboardEvent& event);
@@ -35,6 +37,7 @@ private:
   void draw();
 
   std::function<void(bool)> _onActiveChange;
+  unsigned _publishedNumber = 0;
   BoardConfig _config{};
   BoardWakeKey _wakeKey;
   std::unique_ptr<BoardRender> _renderer;

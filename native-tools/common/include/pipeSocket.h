@@ -2,6 +2,7 @@
 
 #include "windowsHandle.h"
 #include <ddbase/dddef.h>
+#include <mutex>
 #include <string>
 
 namespace magichat::native {
@@ -16,7 +17,10 @@ public:
 private:
   void _readExact(char* target, dd::u32 size) const;
 
+  UniqueHandle _readEvent;
+  UniqueHandle _writeEvent;
   UniqueHandle _handle;
+  mutable std::mutex _sendMutex;
 };
 
 }

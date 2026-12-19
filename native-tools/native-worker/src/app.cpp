@@ -1,7 +1,6 @@
 #include "app.h"
 #include "messageWindow.h"
 #include "nativeWorkerService.h"
-#include "pipeSocket.h"
 #include "windowsResources.h"
 #include <ddbase/ddexec_guard.hpp>
 #include <ddwin/ddmsg_loop.h>
@@ -26,7 +25,7 @@ struct Request {
   bool shouldExit = false;
 };
 
-bool processRequest(const std::string& packet, const native::PipeSocket& socket) {
+bool processRequest(const std::string& packet) {
   const auto id = readMessageId(packet);
   Request request{static_cast<MessageId>(id), packet.substr(sizeof(id)), {}, nullptr};
   bool successful = true;
@@ -43,7 +42,7 @@ bool processRequest(const std::string& packet, const native::PipeSocket& socket)
   auto response = encodeUInt32(id);
   response.push_back(successful ? 1 : 0);
   response.append(request.result);
-  socket.send(response);
+  App::get_instance().getSocket().send(response);
   return !request.shouldExit;
 }
 
@@ -61,16 +60,17 @@ int App::run(const std::vector<std::wstring>& arguments) {
     for (const auto character : token) asciiToken.push_back(static_cast<char>(character));
     native::requireWindows(SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) != nullptr,
       "Set native worker DPI awareness");
+    _socket.emplace(arguments[1]);
+    const dd::ddexec_guard closeSocket([this] { _socket.reset(); });
     NativeWorkerService service(std::move(asciiToken));
-    const native::PipeSocket socket(arguments[1]);
     bool hasFinished = false;
     auto& window = MessageWindow::get_instance();
     const dd::ddexec_guard closeWindow([&window] { window.close(); });
     native::requireWindows(window.init_window(), "Create native worker message window");
-    window.registerMessageHander(WM_PIPE_REQUEST, [&service, &socket](WPARAM, LPARAM data) {
+    window.registerMessageHander(WM_PIPE_REQUEST, [&service](WPARAM, LPARAM data) {
       auto& request = *reinterpret_cast<Request*>(data);
       try {
-        request.result = service.onPipeMessage(request.id, request.message, socket);
+        request.result = service.onPipeMessage(request.id, request.message);
         request.shouldExit = service.shouldExit();
       } catch (...) {
         request.error = std::current_exception();
@@ -84,7 +84,7 @@ int App::run(const std::vector<std::wstring>& arguments) {
     });
 
     dd::ddwin_msg_loop loop;
-    std::thread pipeThread([this, &socket] { _pipeThreadMain(socket); });
+    std::thread pipeThread(&App::_pipeThreadMain, this);
     loop.loop();
     if (!hasFinished) {
       std::cerr << "Native worker message loop stopped before pipe completion.\n";
@@ -99,12 +99,15 @@ int App::run(const std::vector<std::wstring>& arguments) {
   }
 }
 
-void App::_pipeThreadMain(const native::PipeSocket& socket) {
+void App::_pipeThreadMain() {
   auto& window = MessageWindow::get_instance();
   try {
+    const auto& socket = getSocket();
     while (true) {
       const auto packet = socket.receive();
-      if (!processRequest(packet, socket)) break;
+      if (!processRequest(packet)) {
+        break;
+      }
     }
     socket.flush();
   } catch (...) {

@@ -1,5 +1,6 @@
 #include "boardRender.h"
 #include "arrowDrawer.h"
+#include "numberDrawer.h"
 #include "penDrawer.h"
 #include "rectangleDrawer.h"
 #include "textEditDrawer.h"
@@ -50,6 +51,7 @@ void BoardRender::onDisplayBoundsChange() {
 void BoardRender::onKeyboardEvent(const KeyboardEvent& event) {
   if (_currentDrawer) {
     if (event.isDown && event.virtualKey == VK_ESCAPE) {
+      restoreNumber(*_currentDrawer, false);
       _currentDrawer->clear();
       resetCurrentDrawer();
       setIdleCursor();
@@ -70,6 +72,7 @@ void BoardRender::clear() {
   setIdleCursor();
   _historyDrawers.clear();
   _redoHistoryDrawers.clear();
+  _nextNumber = 1;
   _isHistoryDirty = true;
   markDirty(true);
 }
@@ -92,6 +95,10 @@ void BoardRender::createOperation(MouseButton button) {
       return;
     case BoardOperationType::ARROW:
       _currentDrawer = std::make_unique<ArrowDrawer>(_config.arrow, _onCursorChange);
+      return;
+    case BoardOperationType::NUMBER:
+      _currentDrawer = std::make_unique<NumberDrawer>(_config.number, _nextNumber, _numberGeneration, _onCursorChange);
+      _nextNumber = _nextNumber % 99 + 1;
       return;
     case BoardOperationType::TEXT: {
       auto drawer = std::make_unique<TextEditDrawer>(_config.text, displayBounds(), _onCursorChange);
@@ -136,12 +143,28 @@ void BoardRender::finishOperation() {
   markDirty(true);
 }
 
+void BoardRender::setNextNumber(unsigned value) {
+  if (value < 1 || value > 99) {
+    throw std::invalid_argument("Desktop board number must be between 1 and 99.");
+  }
+  ++_numberGeneration;
+  _nextNumber = value;
+}
+
+void BoardRender::restoreNumber(const IDrawer& drawer, bool redo) {
+  const auto* marker = dynamic_cast<const NumberDrawer*>(&drawer);
+  if (marker && marker->generation() == _numberGeneration) {
+    _nextNumber = redo ? marker->number() % 99 + 1 : marker->number();
+  }
+}
+
 void BoardRender::undo() {
   finishCurrentOperation();
   if (_currentDrawer || _historyDrawers.empty()) {
     return;
   }
   setIdleCursor();
+  restoreNumber(*_historyDrawers.back(), false);
   _redoHistoryDrawers.push_back(std::move(_historyDrawers.back()));
   _historyDrawers.pop_back();
   _isHistoryDirty = true;
@@ -152,6 +175,7 @@ void BoardRender::redo() {
   if (_currentDrawer || _redoHistoryDrawers.empty()) {
     return;
   }
+  restoreNumber(*_redoHistoryDrawers.back(), true);
   _historyDrawers.push_back(std::move(_redoHistoryDrawers.back()));
   _redoHistoryDrawers.pop_back();
   markDirty(true);

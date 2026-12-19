@@ -16,10 +16,13 @@ enum class MessageId : dd::u32 {
   DESKTOP_BOARD_LIST_FONTS = 6,
   DESKTOP_BOARD_UNDO = 7,
   DESKTOP_BOARD_REDO = 8,
+  DESKTOP_BOARD_GET_NEXT_NUMBER = 9,
+  DESKTOP_BOARD_SET_NEXT_NUMBER = 10,
 };
 
 enum class HostMessageId : dd::u32 {
   HELLO = 0x80000001,
+  DESKTOP_BOARD_NEXT_NUMBER = 0x80000002,
 };
 
 inline dd::u32 readMessageId(const std::string& packet) {

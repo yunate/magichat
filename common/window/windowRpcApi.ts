@@ -5,6 +5,8 @@ export interface BoardToolbarServerRpcApi {
 export interface WindowServerRpcApi {
   rendererReady(): void;
   getApplicationDirectoryPath(): string;
+  getLaunchAtLogin(): Promise<boolean | null>;
+  setLaunchAtLogin(enabled: boolean): Promise<boolean>;
   openApplicationDirectory(): Promise<void>;
   getLogDirectoryPath(): string;
   openLogDirectory(): Promise<void>;

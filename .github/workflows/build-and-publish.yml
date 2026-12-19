@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: magichat-latest-publication
@@ -41,7 +41,12 @@ jobs:
           if errorlevel 1 exit /b %ERRORLEVEL%
           call package.bat
 
-      - name: Publish
+      - name: Publish update repository
         env:
           GH_TOKEN: ${{ secrets.MAGICHAT_RELEASE_TOKEN }}
-        run: call publish.bat
+        run: call npm run publish:release -- update
+
+      - name: Publish source repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: call npm run publish:release -- source

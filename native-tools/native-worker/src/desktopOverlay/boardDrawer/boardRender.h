@@ -25,17 +25,22 @@ public:
   void clear();
   void undo();
   void redo();
+  unsigned nextNumber() const { return _nextNumber; }
+  void setNextNumber(unsigned value);
 
 private:
   void onDisplayBoundsChange() override;
   void createOperation(MouseButton button);
   void resetCurrentDrawer();
   void finishOperation();
+  void restoreNumber(const IDrawer& drawer, bool redo);
   RECT drawHistory();
 
   std::unique_ptr<Surface> _historySurface;
   std::function<void(HCURSOR)> _onCursorChange;
   BoardConfig _config{};
+  unsigned _nextNumber = 1;
+  unsigned _numberGeneration = 0;
   std::vector<std::unique_ptr<IDrawer>> _historyDrawers;
   std::vector<std::unique_ptr<IDrawer>> _redoHistoryDrawers;
   std::unique_ptr<BoardOperationDrawer> _currentDrawer;

@@ -1,10 +1,43 @@
 import type { BoardToolbarWindow } from "../../../../../common/backend/backendRpcApi";
-import type { DesktopBoardServerRpcApi } from "../../../../../common/config/desktopBoardRpcApi";
+import type { DesktopBoardClientRpcApi, DesktopBoardServerRpcApi } from "../../../../../common/config/desktopBoardRpcApi";
+import type { BridgePeer } from "../../../../../common/ipc_bridge/peer";
+import { BridgeRouter } from "../../../../../common/ipc_bridge/rpc";
 import { desktopBoardConfigSerializer, type DesktopBoardConfig } from "../../../../../common/config/desktopBoard";
 import { NativeWorkerFeatureService } from "./nativeWorkerFeatureService";
-import { NativeWorkerMessageId } from "./nativeWorkerProtocol";
+import { NativeWorkerHostMessageId, NativeWorkerMessageId } from "./nativeWorkerProtocol";
 
 export class DesktopBoardService extends NativeWorkerFeatureService implements DesktopBoardServerRpcApi {
+  public createRpcObject(peer: BridgePeer): DesktopBoardServerRpcApi {
+    if (!this._clients.has(peer)) {
+      const client = BridgeRouter.createRemoteObj<DesktopBoardClientRpcApi>(peer, "DesktopBoardClientRpcApi");
+      this._clients.set(peer, client);
+      peer.onDisconnect(() => this._clients.delete(peer));
+    }
+    return this;
+  }
+
+  public override onMessage(id: number, message: Buffer): boolean {
+    if (id === NativeWorkerHostMessageId.DESKTOP_BOARD_NEXT_NUMBER) {
+      this._handleNextNumberChange(message);
+      return true;
+    }
+    return false;
+  }
+
+  public async getNextNumber(): Promise<number> {
+    return this._readNumber(await this._workerService.send(NativeWorkerMessageId.DESKTOP_BOARD_GET_NEXT_NUMBER, Buffer.alloc(0)));
+  }
+
+  public async setNextNumber(value: number): Promise<void> {
+    if (!Number.isInteger(value) || value < 1 || value > 99) {
+      throw new RangeError("Desktop board number must be between 1 and 99.");
+    }
+    const result = await this._workerService.send(NativeWorkerMessageId.DESKTOP_BOARD_SET_NEXT_NUMBER, Buffer.from([value]));
+    if (!result || result.length !== 0) {
+      throw new Error("Invalid desktop board number response.");
+    }
+  }
+
   public finishCurrentOperation(): Promise<void> {
     return this._sendCommand(NativeWorkerMessageId.DESKTOP_BOARD_FINISH_CURRENT_OPERATION);
   }
@@ -70,6 +103,20 @@ export class DesktopBoardService extends NativeWorkerFeatureService implements D
     if (result !== null && result.length !== 0) throw new Error("Invalid desktop board configuration response.");
   }
 
+  private _handleNextNumberChange(message: Buffer): void {
+    const value = this._readNumber(message);
+    for (const client of this._clients.values()) {
+      void client.then((toolbar) => toolbar.onNextNumberChange(value)).catch(console.error);
+    }
+  }
+
+  private _readNumber(message: Buffer | null): number {
+    if (!message || message.length !== 1 || message[0] === undefined || message[0] < 1 || message[0] > 99) {
+      throw new Error("Invalid desktop board number.");
+    }
+    return message[0];
+  }
+
   private async _sendCommand(id: NativeWorkerMessageId): Promise<void> {
     const result = await this._workerService.send(id, Buffer.alloc(0));
     if (result !== null && result.length !== 0) {
@@ -78,5 +125,6 @@ export class DesktopBoardService extends NativeWorkerFeatureService implements D
   }
 
   private _config: DesktopBoardConfig | null = null;
+  private readonly _clients = new Map<BridgePeer, Promise<DesktopBoardClientRpcApi>>();
   private _toolbar: BoardToolbarWindow | null = null;
 }

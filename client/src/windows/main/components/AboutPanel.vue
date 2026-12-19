@@ -46,6 +46,8 @@ const updateStatusText = computed(() => {
   return updateState.value === null ? "Loading update status..." : "Ready to check for updates.";
 });
 const isAutoUpdateEnabled = ref(true);
+const launchAtLogin = ref<boolean | null>(null);
+const isLoginItemBusy = ref(false);
 const isUpdateConfigLoading = ref(true);
 const isUpdateConfigSaving = ref(false);
 const checkDelaySeconds = ref<UpdateCheckDelaySeconds>(RANDOM_UPDATE_CHECK_DELAY);
@@ -69,6 +71,7 @@ onMounted(() => {
   void loadUpdateState();
   updateStateTimer = setInterval(() => { void loadUpdateState(); }, 1000);
   void loadUpdateConfig();
+  void syncLaunchAtLogin();
   void loadApplicationDirectoryPath();
   void loadLogDirectoryPath();
 });
@@ -276,6 +279,27 @@ async function openExternalPage(name: string, openPage: () => Promise<void>): Pr
   }
 }
 
+async function syncLaunchAtLogin(enabled?: boolean): Promise<void> {
+  if (isLoginItemBusy.value) {
+    return;
+  }
+  isLoginItemBusy.value = true;
+  try {
+    const windowRpcObject = await gMainApplication.window.getWindowServerRpcObject();
+    launchAtLogin.value = enabled === undefined
+      ? await windowRpcObject.getLaunchAtLogin()
+      : await windowRpcObject.setLaunchAtLogin(enabled);
+    if (enabled !== undefined && launchAtLogin.value !== enabled) {
+      gMessageStore.pushMessage("error", "Windows did not apply the startup setting.");
+    }
+  } catch (reason) {
+    console.error("Startup setting unavailable:", reason);
+    gMessageStore.pushMessage("error", "The startup setting could not be accessed.");
+  } finally {
+    isLoginItemBusy.value = false;
+  }
+}
+
 async function onAutoUpdateChange(event: Event): Promise<void> {
   if (!(event.target instanceof HTMLInputElement) || isUpdateConfigSaving.value) return;
   const nextValue = event.target.checked;
@@ -356,6 +380,20 @@ async function onCheckDelayChange(): Promise<void> {
               <div>
                 <dt>Version</dt>
                 <dd class="about-value--mono">{{ APP_VERSION }}</dd>
+              </div>
+              <div class="about-auto-update-row">
+                <dt><label for="launch-at-login">Start at login</label></dt>
+                <dd class="about-auto-update-actions">
+                  <input
+                    id="launch-at-login"
+                    type="checkbox"
+                    role="switch"
+                    :checked="launchAtLogin === true"
+                    :disabled="isLoginItemBusy || launchAtLogin === null"
+                    @click.prevent="syncLaunchAtLogin(!launchAtLogin)"
+                  >
+                  <span v-if="launchAtLogin === null && !isLoginItemBusy">Unavailable</span>
+                </dd>
               </div>
               <div class="about-auto-update-row">
                 <dt><label for="auto-update">Auto update</label></dt>

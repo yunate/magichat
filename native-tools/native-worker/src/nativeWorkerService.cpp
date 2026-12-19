@@ -1,5 +1,5 @@
 #include "nativeWorkerService.h"
-#include "pipeSocket.h"
+#include "app.h"
 
 #include <windows.h>
 #include <stdexcept>
@@ -10,14 +10,10 @@ namespace magichat::nativeWorker {
 
 NativeWorkerService::NativeWorkerService(std::string token) : _token(std::move(token)) {}
 
-DesktopOverlayService& NativeWorkerService::getDesktopOverlayService() {
-  return _desktopOverlayService;
-}
-
-std::string NativeWorkerService::onPipeMessage(MessageId id, const std::string& message, const native::PipeSocket& socket) {
+std::string NativeWorkerService::onPipeMessage(MessageId id, const std::string& message) {
   switch (id) {
     case MessageId::INIT:
-      return _handleInit(message, socket);
+      return _handleInit(message);
     case MessageId::SHUTDOWN:
       return _handleShutdown(message);
     default:
@@ -28,7 +24,7 @@ std::string NativeWorkerService::onPipeMessage(MessageId id, const std::string& 
     throw std::runtime_error("Worker is not initialized.");
   }
 
-  auto result = getDesktopOverlayService().onPipeMessage(id, message);
+  auto result = _desktopOverlayService.onPipeMessage(id, message);
   if (result) {
     return std::move(*result);
   }
@@ -36,11 +32,11 @@ std::string NativeWorkerService::onPipeMessage(MessageId id, const std::string& 
   throw std::runtime_error("Unknown native worker message ID.");
 }
 
-std::string NativeWorkerService::_handleInit(const std::string& message, const native::PipeSocket& socket) {
+std::string NativeWorkerService::_handleInit(const std::string& message) {
   if (_isInitialized || !message.empty()) {
     throw std::runtime_error("Worker initialization rejected.");
   }
-  _sendHello(socket);
+  _sendHello();
   auto result = encodeUInt32(GetCurrentProcessId()) + _token;
   _isInitialized = true;
   return result;
@@ -57,7 +53,8 @@ bool NativeWorkerService::shouldExit() const {
   return _shouldExit;
 }
 
-void NativeWorkerService::_sendHello(const native::PipeSocket& socket) const {
+void NativeWorkerService::_sendHello() const {
+  const auto& socket = App::get_instance().getSocket();
   const auto id = static_cast<dd::u32>(HostMessageId::HELLO);
   socket.send(encodeUInt32(id));
   const auto packet = socket.receive();

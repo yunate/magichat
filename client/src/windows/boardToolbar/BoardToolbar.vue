@@ -2,7 +2,7 @@
 import { computed, h, onUnmounted, ref } from "vue";
 import {
   Bold, Check, ChevronDown, Circle, Dot, GripVertical, Italic, Minus, MoveHorizontal,
-  MoveRight, PaintBucket, Pencil, Plus, Redo2, Square, Type, Underline, Undo2, X,
+  MoveRight, PaintBucket, Pencil, Plus, Redo2, RotateCcw, Square, Type, Underline, Undo2, X,
 } from "@lucide/vue";
 import { ChromePicker } from "vue-color";
 import "vue-color/style.css";
@@ -13,9 +13,11 @@ import {
   type ArrowStyle,
   type BoardButton,
   type DesktopBoardConfig,
+  type NumberConfig,
   type RectangleShape,
   type TextConfig,
 } from "../../../../common/config/desktopBoard";
+import type { DesktopBoardClientRpcApi } from "../../../../common/config/desktopBoardRpcApi";
 import { createBoardToolbarServerRpcObject, createConfigServerRpcObject, createDesktopBoardServerRpcObject } from "../../bridge/remote_rpc_objects/remoteServerRpcObjects";
 import { createMessagePortPeer } from "../../../../common/ipc_bridge/messagePortPeer";
 import { BridgeRouter } from "../../../../common/ipc_bridge/rpc";
@@ -43,6 +45,7 @@ const tools = [
   { type: BoardOperationType.RECTANGLE, label: "方框", icon: Square },
   { type: BoardOperationType.TEXT, label: "文字", icon: Type },
   { type: BoardOperationType.ARROW, label: "箭头", icon: TaperedArrow },
+  { type: BoardOperationType.NUMBER, label: "序号", icon: Circle },
 ] as const;
 const textModes = [
   { key: "bold", label: "粗体", icon: Bold },
@@ -52,6 +55,10 @@ const textModes = [
 const fonts = ref<string[]>([]);
 const isFontListOpen = ref(false);
 const draftSize = ref<number>();
+const nextNumber = ref(1);
+const numberListOpen = ref(false);
+const digitColor = ref(false);
+let numberRevision = 0;
 const selected = ref<DesktopBoardConfig>();
 const currentShape = computed(() => selected.value?.rectangle.shape ?? "rectangle");
 const expandedType = ref<BoardOperationType>();
@@ -64,7 +71,12 @@ const colors = [
   "#ffffff", "#c4c4c4", "#ffaba5", "#ffd1a3", "#fff5a0", "#a3efad", "#9aebf4", "#a4caff", "#d6b5ff", "#ffc4df",
 ];
 const activeTool = computed(() => tools.find((tool) => tool.type === expandedType.value));
-const stroke = computed(() => activeTool.value && selected.value?.[activeTool.value.type]);
+const stroke = computed(() => {
+  if (expandedType.value === BoardOperationType.NUMBER && digitColor.value && selected.value) {
+    return { color: selected.value.number.textColor, opacity: selected.value.number.opacity };
+  }
+  return activeTool.value && selected.value?.[activeTool.value.type];
+});
 const saving = ref(false);
 const errorText = ref("");
 
@@ -75,6 +87,13 @@ async function connect() {
   }
   const peer = createMessagePortPeer(port, connectId);
   const backend = createMessagePortPeer(backendPort, connectId);
+  const client: DesktopBoardClientRpcApi = {
+    async onNextNumberChange(value) {
+      ++numberRevision;
+      nextNumber.value = value;
+    },
+  };
+  BridgeRouter.getRouter().registerRemoteObj("DesktopBoardClientRpcApi", () => client);
   BridgeRouter.getRouter().startDispatchMessage(peer);
   BridgeRouter.getRouter().startDispatchMessage(backend);
   const [toolbar, config, board] = await Promise.all([
@@ -109,6 +128,13 @@ async function loadConfig(): Promise<void> {
     if (!saving.value) {
       selected.value = desktopBoardConfigSerializer.fromJson(json);
       errorText.value = "";
+      if (!document.hidden) {
+        const revision = numberRevision;
+        const value = await (await server).board.getNextNumber();
+        if (revision === numberRevision) {
+          nextNumber.value = value;
+        }
+      }
     }
   } catch (error: unknown) {
     errorText.value = "读取失败";
@@ -118,6 +144,8 @@ async function loadConfig(): Promise<void> {
 
 function onVisibilityChange(): void {
   if (document.hidden) {
+    numberListOpen.value = false;
+    digitColor.value = false;
     isFontListOpen.value = false;
     draftSize.value = undefined;
     draftWidth.value = undefined;
@@ -146,6 +174,8 @@ async function applyHistory(action: "undo" | "redo"): Promise<void> {
 }
 
 async function selectTool(button: BoardButton, type: BoardOperationType): Promise<void> {
+  numberListOpen.value = false;
+  digitColor.value = false;
   isFontListOpen.value = false;
   draftSize.value = undefined;
   draft.value = "";
@@ -184,7 +214,33 @@ function updateRange(event: Event, field: "width" | "opacity" | "fontSize"): voi
   }
 }
 
+async function setNextNumber(value: number): Promise<void> {
+  saving.value = true;
+  numberListOpen.value = false;
+  try {
+    const revision = ++numberRevision;
+    await (await server).board.setNextNumber(value);
+    if (revision === numberRevision) {
+      nextNumber.value = value;
+    }
+    errorText.value = "";
+  } catch (error) {
+    errorText.value = "设置序号失败";
+    console.error(error);
+  } finally {
+    saving.value = false;
+  }
+}
+
+function saveColor(type: BoardOperationType, color: string): Promise<void> {
+  if (type === BoardOperationType.NUMBER && digitColor.value) {
+    return saveOperation({ number: { textColor: color } });
+  }
+  return saveOperation({ type, color });
+}
+
 type ToolChange = { button: BoardButton; type: BoardOperationType } | { type: BoardOperationType; color: string }
+  | { number: Partial<NumberConfig> }
   | { shape: RectangleShape } | { filled: boolean } | { arrowStyle: ArrowStyle }
   | { type: BoardOperationType.PENCIL | BoardOperationType.RECTANGLE | BoardOperationType.ARROW; width: number }
   | { type: BoardOperationType; opacity: number } | { text: Partial<TextConfig> };
@@ -209,6 +265,8 @@ async function saveOperation(change: ToolChange): Promise<void> {
         config[change.button] = change.type;
       } else if ("text" in change) {
         Object.assign(config.text, change.text);
+      } else if ("number" in change) {
+        Object.assign(config.number, change.number);
       } else if ("shape" in change) {
         config.rectangle.shape = change.shape;
       } else if ("arrowStyle" in change) {
@@ -227,7 +285,7 @@ async function saveOperation(change: ToolChange): Promise<void> {
       draftSize.value = undefined;
       draftWidth.value = undefined;
       draftOpacity.value = undefined;
-      if ("color" in change) {
+      if ("color" in change || ("number" in change && change.number.textColor)) {
         draft.value = "";
       }
     });
@@ -258,6 +316,7 @@ async function saveOperation(change: ToolChange): Promise<void> {
     >
       <Circle v-if="tool.type === BoardOperationType.RECTANGLE && currentShape !== 'rectangle'"
         :class="currentShape" :size="20" aria-hidden="true" />
+      <span v-else-if="tool.type === BoardOperationType.NUMBER" class="number-icon" aria-hidden="true">{{ nextNumber }}</span>
       <component v-else :is="tool.icon" :size="20" aria-hidden="true" />
     </button>
     <span class="divider" aria-hidden="true"></span>
@@ -291,6 +350,12 @@ async function saveOperation(change: ToolChange): Promise<void> {
         @change="draftWidth !== undefined && saveOperation({ type: BoardOperationType.PENCIL, width: draftWidth })" />
       <output>{{ draftWidth ?? selected.pencil.width }}px</output>
     </label>
+    <div v-else-if="activeTool.type === BoardOperationType.NUMBER" class="modes" role="group" aria-label="序号颜色">
+      <button type="button" title="圆形填充色" aria-label="圆形填充色" :aria-pressed="!digitColor" :disabled="saving"
+        @click="digitColor = false; draft = ''"><Circle :size="18" :fill="selected.number.color" /></button>
+      <button type="button" title="数字颜色" aria-label="数字颜色" :aria-pressed="digitColor" :disabled="saving"
+        @click="digitColor = true; draft = ''"><span class="digit-sample" :style="{ color: selected.number.textColor, backgroundColor: selected.number.color }">{{ nextNumber }}</span></button>
+    </div>
     <div v-else class="modes" role="group" aria-label="文字样式">
       <button v-for="mode in textModes" :key="mode.key" type="button" :title="mode.label" :aria-label="mode.label"
         :aria-pressed="selected.text[mode.key]" :disabled="saving" @click="saveOperation({ text: { [mode.key]: !selected.text[mode.key] } })">
@@ -299,11 +364,11 @@ async function saveOperation(change: ToolChange): Promise<void> {
     </div>
     <button type="button" class="custom" :title="`${activeTool.label}颜色 ${stroke.color}`"
       :aria-label="`${activeTool.label}自定义颜色`" :aria-expanded="!!draft" :disabled="saving"
-      :style="{ backgroundColor: draft || stroke.color }" @click="isFontListOpen = false; draft = draft ? '' : stroke.color"></button>
+      :style="{ backgroundColor: draft || stroke.color }" @click="numberListOpen = false; isFontListOpen = false; draft = draft ? '' : stroke.color"></button>
     <div class="palette">
       <button v-for="color in colors" :key="color" type="button" :style="{ backgroundColor: color }"
         :aria-label="color" :title="color" :aria-pressed="stroke.color.toLowerCase() === color"
-        :disabled="saving" @click="saveOperation({ type: activeTool.type, color })"></button>
+        :disabled="saving" @click="saveColor(activeTool.type, color)"></button>
     </div>
   </div>
   <div v-if="expandedType === BoardOperationType.RECTANGLE" class="shapes" role="group" aria-label="形状">
@@ -332,6 +397,31 @@ async function saveOperation(change: ToolChange): Promise<void> {
         @click="isFontListOpen = false; saveOperation({ text: { fontFamily: font } })">{{ font }}</button>
     </div>
   </template>
+  <template v-if="expandedType === BoardOperationType.NUMBER && selected">
+    <div class="rectangle-settings">
+      <label>圆径
+        <input type="range" aria-label="圆径" min="12" max="160" :disabled="saving" :value="draftWidth ?? selected.number.diameter"
+          @input="updateRange($event, 'width')" @change="draftWidth !== undefined && saveOperation({ number: { diameter: draftWidth } })" />
+        <output>{{ draftWidth ?? selected.number.diameter }}px</output>
+      </label>
+      <label>字号
+        <input type="range" aria-label="序号字号" min="8" max="100" :disabled="saving" :value="draftSize ?? selected.number.fontSize"
+          @input="updateRange($event, 'fontSize')" @change="draftSize !== undefined && saveOperation({ number: { fontSize: draftSize } })" />
+        <output>{{ draftSize ?? selected.number.fontSize }}px</output>
+      </label>
+    </div>
+    <div class="sequence" role="group" aria-label="序号设置">
+      <span>下一个序号</span>
+      <button type="button" title="减小序号" aria-label="减小序号" :disabled="saving || nextNumber === 1" @click="setNextNumber(nextNumber - 1)"><Minus :size="14" /></button>
+      <button type="button" title="选择序号" aria-label="选择序号" :aria-expanded="numberListOpen" :disabled="saving"
+        @click="draft = ''; numberListOpen = !numberListOpen">{{ nextNumber }}<ChevronDown :size="14" /></button>
+      <button type="button" title="增大序号" aria-label="增大序号" :disabled="saving" @click="setNextNumber(nextNumber % 99 + 1)"><Plus :size="14" /></button>
+      <button type="button" title="重置为 1" aria-label="重置序号" :disabled="saving" @click="setNextNumber(1)"><RotateCcw :size="15" /></button>
+    </div>
+    <div v-if="numberListOpen" class="number-list" role="group" aria-label="选择序号">
+      <button v-for="value in 99" :key="value" type="button" :aria-pressed="value === nextNumber" :disabled="saving" @click="setNextNumber(value)">{{ value }}</button>
+    </div>
+  </template>
   <div v-if="activeTool && activeTool.type !== BoardOperationType.PENCIL && selected && stroke" class="rectangle-settings">
     <label v-if="activeTool.type === BoardOperationType.ARROW || (activeTool.type === BoardOperationType.RECTANGLE && !selected.rectangle.filled)">
       线宽
@@ -353,7 +443,7 @@ async function saveOperation(change: ToolChange): Promise<void> {
     <div class="values">
       <output v-for="(channel, index) in ['R', 'G', 'B']" :key="channel">{{ channel }} {{ rgb[index] }}</output>
       <button type="button" title="取消" aria-label="取消" :disabled="saving" @click="draft = ''"><X :size="16" /></button>
-      <button type="button" title="应用颜色" aria-label="应用颜色" :disabled="saving" @click="saveOperation({ type: activeTool.type, color: draft })"><Check :size="17" /></button>
+      <button type="button" title="应用颜色" aria-label="应用颜色" :disabled="saving" @click="saveColor(activeTool.type, draft)"><Check :size="17" /></button>
     </div>
   </div>
     <span v-if="errorText" role="alert">{{ errorText }}</span>
@@ -385,7 +475,14 @@ async function saveOperation(change: ToolChange): Promise<void> {
 .tools { height: 40px; }
 .divider { width: 1px; height: 22px; margin: 0 4px; background: #525252; }
 .drag-area { flex: 1; height: 100%; display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; color: #aaa; cursor: move; touch-action: none; }
-.tools > button { flex: 0 0 44px; height: 40px; }
+.tools > button { flex: 0 0 40px; height: 40px; }
+.number-icon, .digit-sample { width: 21px; height: 21px; border-radius: 50%; font: bold 13px/21px "Segoe UI", sans-serif; }
+.number-icon { border: 2px solid currentColor; }
+.sequence { display: grid; grid-template-columns: 1fr 32px 66px 32px 38px; align-items: center; gap: 4px; padding: 2px 4px; color: #ddd; font: 12px "Microsoft YaHei UI", sans-serif; }
+.sequence button, .number-list button { height: 28px; font: 13px "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.sequence button[aria-expanded] { display: flex; justify-content: space-around; background: #363636; }
+.number-list { display: grid; grid-template-columns: repeat(11, 1fr); gap: 2px; padding: 4px; }
+.number-list button[aria-pressed="true"] { background: #325675; color: #e3f4ff; }
 .tools .tapered-arrow { transform: rotate(-45deg) scale(1.2); }
 .tools > button[aria-expanded="true"] { background: #325675; color: #e3f4ff; }
 .settings { margin-top: 3px; padding: 5px 4px 1px; border-top: 1px solid #484848; gap: 10px; }

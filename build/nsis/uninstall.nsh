@@ -33,6 +33,8 @@ Var versionDirectory
 
   # 移除一些文件
   DetailPrint "Removing MagicHat version files..."
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "MagicHat"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "MagicHat"
   SetOutPath "$TEMP"
   RMDir /r /REBOOTOK "$magicHatRoot\tmp"
   RMDir /r /REBOOTOK "$magicHatRoot\version"

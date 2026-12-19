@@ -8,6 +8,7 @@ export enum BoardOperationType {
   RECTANGLE = "rectangle",
   TEXT = "text",
   ARROW = "arrow",
+  NUMBER = "number",
 }
 
 export type BoardButton = "left" | "right";
@@ -21,6 +22,11 @@ export type BoardStrokeConfig = {
 export type PencilConfig = BoardStrokeConfig;
 export type ArrowStyle = "line" | "solid" | "open" | "double";
 export type ArrowConfig = BoardStrokeConfig & { style: ArrowStyle };
+export type NumberConfig = Omit<BoardStrokeConfig, "width"> & {
+  diameter: number;
+  fontSize: number;
+  textColor: string;
+};
 export type TextConfig = Omit<BoardStrokeConfig, "width"> & {
   fontFamily: string;
   fontSize: number;
@@ -39,6 +45,7 @@ export type DesktopBoardConfig = {
   [BoardOperationType.RECTANGLE]: RectangleConfig;
   [BoardOperationType.TEXT]: TextConfig;
   [BoardOperationType.ARROW]: ArrowConfig;
+  [BoardOperationType.NUMBER]: NumberConfig;
 };
 
 export class DesktopBoardConfigSerializer extends ISerializer<DesktopBoardConfig> {
@@ -57,6 +64,9 @@ export class DesktopBoardConfigSerializer extends ISerializer<DesktopBoardConfig
     }
     if (!("arrow" in value) && value.left !== BoardOperationType.ARROW && value.right !== BoardOperationType.ARROW) {
       config.arrow = this.getDefault().arrow;
+    }
+    if (!("number" in value) && value.left !== BoardOperationType.NUMBER && value.right !== BoardOperationType.NUMBER) {
+      config.number = this.getDefault().number;
     }
     return super.fromValue(config);
   }
@@ -85,6 +95,17 @@ export class DesktopBoardConfigSerializer extends ISerializer<DesktopBoardConfig
       throw new Error("Invalid desktop board arrow style.");
     }
     DesktopBoardConfigSerializer._validateStroke(arrowStroke, DesktopBoardConfigSerializer._DEFAULT.pencil);
+    const marker = value.number;
+    ValidateUtils.ensureRecord(marker);
+    DesktopBoardConfigSerializer._checkKeys(marker, DesktopBoardConfigSerializer._DEFAULT.number);
+    for (const color of [marker.color, marker.textColor]) {
+      if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) {
+        throw new Error("Invalid desktop board number color.");
+      }
+    }
+    DesktopBoardConfigSerializer._validateInteger(marker.diameter, 12, 160, "diameter");
+    DesktopBoardConfigSerializer._validateInteger(marker.fontSize, 8, 100, "fontSize");
+    DesktopBoardConfigSerializer._validateInteger(marker.opacity, 10, 100, "opacity");
     const text = value.text;
     ValidateUtils.ensureRecord(text);
     DesktopBoardConfigSerializer._checkKeys(text, DesktopBoardConfigSerializer._DEFAULT.text);
@@ -107,7 +128,7 @@ export class DesktopBoardConfigSerializer extends ISerializer<DesktopBoardConfig
 
   private static _validateOperation(operation: unknown): void {
     if (operation !== BoardOperationType.PENCIL && operation !== BoardOperationType.RECTANGLE
-      && operation !== BoardOperationType.TEXT && operation !== BoardOperationType.ARROW) {
+      && operation !== BoardOperationType.TEXT && operation !== BoardOperationType.ARROW && operation !== BoardOperationType.NUMBER) {
       throw new Error("Invalid board operation type.");
     }
   }
@@ -135,6 +156,7 @@ export class DesktopBoardConfigSerializer extends ISerializer<DesktopBoardConfig
     pencil: { color: "#ff6b8e", width: 6, opacity: 90 },
     rectangle: { color: "#ff6b8e", width: 6, opacity: 90 },
     arrow: { color: "#ff6b8e", width: 4, opacity: 90, style: "solid" },
+    number: { diameter: 32, fontSize: 18, color: "#ef4444", textColor: "#ffffff", opacity: 100 },
     text: { fontFamily: "Microsoft YaHei UI", fontSize: 24, bold: false, italic: false, underline: false, color: "#ff6b8e", opacity: 100 },
   };
   private static readonly _PHYSICAL_KEY_PATTERN = /^(?:Key[A-Z]|Digit[0-9]|F(?:[1-9]|1[0-9]|2[0-4])|(?:Control|Shift|Alt|Meta)(?:Left|Right)|Numpad(?:[0-9]|Add|Subtract|Multiply|Divide|Decimal|Enter|Equal|Comma)|Arrow(?:Up|Down|Left|Right)|Backquote|Backslash|BracketLeft|BracketRight|Comma|Equal|Minus|Period|Quote|Semicolon|Slash|IntlBackslash|IntlRo|IntlYen|Backspace|CapsLock|ContextMenu|Enter|Escape|Space|Tab|Delete|End|Help|Home|Insert|PageDown|PageUp|NumLock|ScrollLock|Pause|PrintScreen)$/;

@@ -36,6 +36,19 @@ DesktopOverlayService::DesktopOverlayService()
 DesktopOverlayService::~DesktopOverlayService() = default;
 
 std::optional<std::string> DesktopOverlayService::onPipeMessage(MessageId id, const std::string& message) {
+  if (id == MessageId::DESKTOP_BOARD_GET_NEXT_NUMBER) {
+    if (!message.empty()) {
+      throw std::runtime_error("Expected empty desktop board number request.");
+    }
+    return std::string(1, static_cast<char>(_board.nextNumber()));
+  }
+  if (id == MessageId::DESKTOP_BOARD_SET_NEXT_NUMBER) {
+    if (message.size() != 1) {
+      throw std::runtime_error("Expected a single desktop board number.");
+    }
+    _board.setNextNumber(static_cast<unsigned char>(message.front()));
+    return std::string{};
+  }
   if (id == MessageId::DESKTOP_BOARD_LIST_FONTS) {
     if (message.size() != sizeof(dd::u32)) {
       throw std::runtime_error("Expected font list offset.");

@@ -1,5 +1,8 @@
 import { app, shell, type BrowserWindow } from "electron";
+import { execFile } from "node:child_process";
+import { stat } from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 import type { BridgePeer } from "../../../common/ipc_bridge/peer";
 import type { RemoteObject } from "../../../common/ipc_bridge/rpc";
 import type {
@@ -16,6 +19,41 @@ const LATEST_RELEASE_URL = "https://github.com/ddmagichat/magichat-release/relea
 const ISSUES_URL = "https://github.com/ddmagichat/magichat-release/issues";
 const DISCUSSIONS_URL = "https://github.com/ddmagichat/magichat-release/discussions";
 const KO_FI_URL = "https://ko-fi.com/magichat";
+const LOGIN_ITEM_NAME = "MagicHat";
+const INSTALL_KEY = "SOFTWARE\\f16ad5ec-7fce-5b82-a2b2-24cd42a1421b";
+
+async function getInstalledLauncher(): Promise<string | null> {
+  if (!gApplicationPaths.isPackaged || process.platform !== "win32") {
+    return null;
+  }
+  const systemRoot = process.env.SystemRoot;
+  if (!systemRoot || !path.isAbsolute(systemRoot)) {
+    throw new Error("Invalid Windows system root.");
+  }
+  const powershell = path.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const { stdout } = await promisify(execFile)(powershell, ["-NoProfile", "-NonInteractive", "-Command",
+    `[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); [Console]::Write([Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\\${INSTALL_KEY}', 'InstallLocation', ''))`,
+  ], { windowsHide: true, encoding: "utf8" });
+  if (!stdout) {
+    return null;
+  }
+  const launcher = path.join(stdout, "launcher.exe");
+  if (!path.isAbsolute(launcher) || !(await stat(launcher)).isFile()) {
+    throw new Error("Invalid MagicHat launcher path.");
+  }
+  return launcher;
+}
+
+function getLoginItemPath(launcher: string): string {
+  return `"${launcher}"`;
+}
+
+function isLaunchAtLoginEnabled(launcher: string): boolean {
+  const paths = [getLoginItemPath(launcher), launcher];
+  return paths.some((itemPath) => app.getLoginItemSettings({ path: itemPath }).launchItems.some((item) =>
+    item.name === LOGIN_ITEM_NAME && item.scope === "user" && item.enabled
+    && [item.path, ...item.args].join(" ").toLowerCase() === launcher.toLowerCase()));
+}
 
 export abstract class Window implements WindowServerRpcApi {
   public constructor(peer: BridgePeer, browserWindow: BrowserWindow) {
@@ -35,6 +73,23 @@ export abstract class Window implements WindowServerRpcApi {
     return gApplicationPaths.isPackaged
       ? path.dirname(process.execPath)
       : gApplicationPaths.appPath;
+  }
+
+  public async getLaunchAtLogin(): Promise<boolean | null> {
+    const launcher = await getInstalledLauncher();
+    return launcher === null ? null : isLaunchAtLoginEnabled(launcher);
+  }
+
+  public async setLaunchAtLogin(enabled: boolean): Promise<boolean> {
+    if (typeof enabled !== "boolean") {
+      throw new TypeError("Expected a boolean startup setting.");
+    }
+    const launcher = await getInstalledLauncher();
+    if (launcher === null) {
+      throw new Error("Start at login requires an installed copy of MagicHat.");
+    }
+    app.setLoginItemSettings({ name: LOGIN_ITEM_NAME, path: getLoginItemPath(launcher), openAtLogin: enabled, enabled });
+    return isLaunchAtLoginEnabled(launcher);
   }
 
   public async openApplicationDirectory(): Promise<void> {

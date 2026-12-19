@@ -24,6 +24,12 @@ void BoardRender::onDisplayBoundsChange() {
 
 void BoardRender::onKeyboardEvent(const KeyboardEvent& event) {
   if (_currentDrawer) {
+    if (event.isDown && event.virtualKey == VK_ESCAPE) {
+      _currentDrawer->clear();
+      _currentDrawer.reset();
+      markDirty(true);
+      return;
+    }
     _currentDrawer->onKeyboardEvent(event);
     finishOperation();
   }
@@ -74,6 +80,7 @@ void BoardRender::finishOperation() {
 }
 
 void BoardRender::undo() {
+  finishCurrentOperation();
   if (_currentDrawer || _historyDrawers.empty()) {
     return;
   }

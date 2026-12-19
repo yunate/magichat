@@ -20,6 +20,7 @@ bool PenDrawer::onMouseEvent(const MouseEvent& event) {
       (event.button != MouseButton::LEFT && event.button != MouseButton::RIGHT)) return false;
     _button = event.button;
     onBegin();
+    setCursor(nullptr);
   } else {
     if (event.type != MouseEventType::MOVE && !isRelease) return false;
   }

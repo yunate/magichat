@@ -1,6 +1,6 @@
 # 白板操作与历史缓存
 
-后续设计: [可编辑绘制操作](EDITABLE_DRAWER_DESIGN.md). 该提案区分结束拖动和提交操作, 不代表已经实现.
+当前方框工具的交互, 编辑与提交规则见[可编辑绘制操作](EDITABLE_DRAWER_DESIGN.md). 下文记录初版历史缓存设计.
 
 状态: 已实现. 通过原生严格编译及 `.test/test-board-operations.bat` 专项验证, 实际鼠标手感和多屏交互仍需手动检查.
 

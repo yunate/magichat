@@ -28,7 +28,6 @@ public:
 protected:
   virtual void onBegin() {
     _isFinished = false;
-    setCursor(nullptr);
   }
 
   void setCursor(HCURSOR cursor) { _onCursorChange(cursor); }

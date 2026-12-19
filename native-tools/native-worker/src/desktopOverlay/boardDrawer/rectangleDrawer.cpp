@@ -1,6 +1,6 @@
 #include "rectangleDrawer.h"
+#include "rectEditControl.h"
 
-#include <cstdlib>
 #include <gdiplus.h>
 #include <stdexcept>
 
@@ -8,17 +8,26 @@ namespace magichat::nativeWorker::desktopOverlay {
 namespace {
 
 void requireGraphics(Gdiplus::Status status) {
-  if (status != Gdiplus::Ok) throw std::runtime_error("Desktop board rectangle graphics operation failed.");
+  if (status != Gdiplus::Ok) {
+    throw std::runtime_error("Desktop board rectangle graphics operation failed.");
+  }
 }
 
 }
 
 bool RectangleDrawer::onMouseEvent(const MouseEvent& event) {
-  if (_isFinished) return false;
-  POINT position{event.positionX, event.positionY};
+  if (_isFinished) {
+    return false;
+  }
+  if (_editing) {
+    return EditableDrawer::onMouseEvent(event);
+  }
+  const POINT position{event.positionX, event.positionY};
   if (_button == MouseButton::NONE) {
     if (event.type != MouseEventType::BUTTON_DOWN ||
-      (event.button != MouseButton::LEFT && event.button != MouseButton::RIGHT)) return false;
+        (event.button != MouseButton::LEFT && event.button != MouseButton::RIGHT)) {
+      return false;
+    }
     _button = event.button;
     _start = position;
     _end = position;
@@ -27,20 +36,48 @@ bool RectangleDrawer::onMouseEvent(const MouseEvent& event) {
     return true;
   }
   const bool isRelease = event.type == MouseEventType::BUTTON_UP && event.button == _button;
-  if (event.type != MouseEventType::MOVE && !isRelease) return false;
-  if (_shape == RectangleShape::CIRCLE) {
-    const auto dx = position.x - _start.x;
-    const auto dy = position.y - _start.y;
-    const auto side = std::min(std::abs(dx), std::abs(dy));
-    position.x = _start.x + (dx < 0 ? -side : side);
-    position.y = _start.y + (dy < 0 ? -side : side);
+  if (event.type != MouseEventType::MOVE && !isRelease) {
+    return false;
   }
-  if (_end.x != position.x || _end.y != position.y) {
-    _end = position;
+  setPoints(_start, _shape == RectangleShape::CIRCLE ? RectEditControl::squareEnd(_start, position) : position);
+  if (isRelease) {
+    if (_start.x == _end.x || _start.y == _end.y) {
+      onFinish();
+    } else {
+      enterEditing(position);
+    }
+  }
+  return true;
+}
+
+void RectangleDrawer::setPoints(POINT start, POINT end) {
+  if (_start.x != start.x || _start.y != start.y || _end.x != end.x || _end.y != end.y) {
+    _start = start;
+    _end = end;
     _isDirty = true;
   }
-  if (isRelease) onFinish();
-  return true;
+}
+
+EditHitTest RectangleDrawer::hitTest(POINT position) const {
+  return RectEditControl::hitTest(_start, _end, position);
+}
+
+void RectangleDrawer::onMove(POINT offset) {
+  if (offset.x != 0 || offset.y != 0) {
+    RectEditControl::onMove(_start, _end, offset);
+    _isDirty = true;
+  }
+}
+
+void RectangleDrawer::onResize(EditHitTest& hit, POINT offset) {
+  auto start = _start;
+  auto end = _end;
+  RectEditControl::onResize(start, end, hit, offset, _shape == RectangleShape::CIRCLE);
+  setPoints(start, end);
+}
+
+RECT RectangleDrawer::drawControl(Surface& surface) const {
+  return RectEditControl::drawControl(surface, _start, _end);
 }
 
 RECT RectangleDrawer::draw(Surface& surface) {
@@ -50,7 +87,7 @@ RECT RectangleDrawer::draw(Surface& surface) {
   }
   const POINT minimum{std::min(_start.x, _end.x), std::min(_start.y, _end.y)};
   const POINT maximum{std::max(_start.x, _end.x), std::max(_start.y, _end.y)};
-  const auto bounds = getBounds(minimum, maximum, surface);
+  auto bounds = getBounds(minimum, maximum, surface);
   if (!IsRectEmpty(&bounds)) {
     const Gdiplus::RectF frame(static_cast<float>(minimum.x), static_cast<float>(minimum.y),
       static_cast<float>(maximum.x) - minimum.x, static_cast<float>(maximum.y) - minimum.y);
@@ -83,17 +120,19 @@ RECT RectangleDrawer::draw(Surface& surface) {
       }
     });
   }
+  if (!_isFinished) {
+    const auto controls = drawControl(surface);
+    UnionRect(&bounds, &bounds, &controls);
+  }
   _isDirty = false;
   return bounds;
 }
 
 void RectangleDrawer::clear() {
-  if (_button != MouseButton::NONE && !_isFinished) onFinish();
+  EditableDrawer::clear();
   _button = MouseButton::NONE;
   _start = {};
   _end = {};
-  _isFinished = false;
-  _isDirty = true;
 }
 
 }

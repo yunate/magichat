@@ -1,6 +1,26 @@
 # 可编辑绘制操作
 
-状态: 设计提案, 尚未实现. 首版只编辑当前未提交的方框工具图形, 不支持重新选中历史图形. 折线用于检验抽象边界, 不在首版实现.
+当前实现: `BoardOperationDrawer` -> [EditableDrawer](editableDrawer.h) -> [RectangleDrawer](rectangleDrawer.cpp). 通用层不保存矩形或顶点数组. 铅笔仍直接继承 `BoardOperationDrawer`.
+
+## 编辑契约
+
+| 子类接口 | 职责 |
+| --- | --- |
+| `drawControl(surface)` | 绘制控制线和控制点, 返回裁剪后的绘制范围 |
+| `hitTest(position)` | 返回命中点, `NONE`, `MOVE` 或 `RESIZE` 操作类型, 以及对应光标 |
+| `onMove(offset)` | 按相邻事件的增量移动所有点 |
+| `onResize(hit, offset)` | 由具体工具解释 `hit.controlIndex`, 根据位移更新几何 |
+
+[EditableDrawer](editableDrawer.cpp) 在按下时记录 `_hitTest`, `_previousPoint` 和 `_dragButton`. 拖动时用当前位置减去 `_previousPoint`, 调用 `onMove` 或 `onResize` 后再更新 `_previousPoint`. 拖动中不重新命中, 匹配抬起时处理最后一次偏移.
+
+`EditHitTest` 记录命中位置和控制点编号, 不规定控制点的几何含义. 矩形用编号区分角点和边中点并决定缩放轴, 折线可以直接用顶点下标.
+
+`RectangleDrawer` 只保存当前 `_start` 和 `_end`. 无状态的 [RectEditControl](rectEditControl.h) 根据两个端点绘制虚线框和八个控制点, 执行命中检测, 平移和缩放. `hit.point` 保留施加正圆约束前的控制点位置, 避免连续移动时丢失长边的位移. 正圆创建和角点缩放取短边, 边中点缩放固定对边中点. 创建时退化成点或线则直接提交.
+
+松手后仍可编辑当前图形. 点击空白或工具栏只提交, 不启动新笔. `Ctrl+Z` 先结束当前操作再撤销最新一笔, 绘制和拖动中也适用. `Ctrl+Y` 恢复最终内容而不显示控制框. `Esc` 丢弃当前操作, 保留重做分支.
+
+<details>
+<summary>已弃用的矩形中间层提案, 不代表当前实现</summary>
 
 ## 核心决策
 
@@ -159,3 +179,5 @@ protected:
 - 空白按下只创建一次后续操作. 工具栏悬停不提交, 点击提交. 编辑拖动跨过工具栏释放不丢失.
 - 多次移动和缩放后提交, 撤销及重做仅处理一个历史项. 历史缓存增量追加与完整重建像素一致, 均无控制点.
 - 在 `native-tools/native-worker/.test/` 使用不含矩形编辑框的多点测试 drawer, 验证多次点击创建, 点与线的独立命中语义, 以及未完成时返回 `false` 不触发新操作.
+
+</details>

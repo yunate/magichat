@@ -64,6 +64,10 @@ export class NativeWorker {
     this._messageHandler = handler;
   }
 
+  public onUnexpectedExit(handler: () => void): void {
+    this._unexpectedExitHandler = handler;
+  }
+
   public respond(id: number, isSuccessful: boolean, result: Buffer): void {
     if (result.length > NativeWorker._MAX_PACKET_LENGTH - 5) {
       throw new Error("Native worker response is too large.");
@@ -90,6 +94,7 @@ export class NativeWorker {
     }
     if (this._status !== "stopped") throw new Error("Stop the native worker before initializing it again.");
     this._status = "starting";
+    this._isClosing = false;
     this._error = null;
     this._exitError = null;
     const token = randomBytes(16).toString("hex");
@@ -114,7 +119,6 @@ export class NativeWorker {
         }
         this._socket = socket;
         this._buffer = Buffer.alloc(0);
-        this._isClosing = false;
         socket.on("data", (data: Buffer) => {
           if (this._socket === socket) this._receive(data);
         });
@@ -140,10 +144,14 @@ export class NativeWorker {
           this._processId = worker.processId;
           this._childExited = worker.exited.then(() => {
             if (this._processId !== worker.processId) return;
-            const isStopping = this._status === "stopping";
+            const isStopping = this._isClosing || this._status === "stopping";
             this._processId = null;
-            if (isStopping) this._status = "stopped";
-            else this._fail("Native worker exited unexpectedly.");
+            if (isStopping) {
+              this._status = "stopped";
+            } else {
+              this._fail("Native worker exited unexpectedly.");
+              this._unexpectedExitHandler?.();
+            }
           }, (error: unknown) => {
             this._exitError = error instanceof Error ? error : new Error(String(error));
             this._fail("Native worker exit monitoring failed.");
@@ -284,6 +292,7 @@ export class NativeWorker {
   private _childExited: Promise<void> = Promise.resolve();
   private _rejectConnection: ((error: Error) => void) | null = null;
   private _messageHandler: ((id: number, message: Buffer) => boolean) | null = null;
+  private _unexpectedExitHandler: (() => void) | null = null;
   private _pending: PendingRequest | null = null;
   private _buffer: Buffer = Buffer.alloc(0);
   private _isClosing = false;

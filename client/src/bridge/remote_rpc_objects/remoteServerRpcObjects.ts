@@ -1,4 +1,5 @@
 import type { ConfigServerRpcApi } from "../../../../common/config/configRpcApi";
+import type { DesktopBoardServerRpcApi } from "../../../../common/config/desktopBoardRpcApi";
 import type { TasksServerRpcApi } from "../../../../common/tasks/tasksRpcApi";
 import type { TerminalRuntimeServiceApi } from "../../../../common/terminal";
 import type { ThemeServerRpcApi } from "../../../../common/theme/themeRpcApi";
@@ -11,6 +12,10 @@ export function createConfigServerRpcObject(
   peer: BridgePeer,
 ): Promise<RemoteObject<ConfigServerRpcApi>> {
   return BridgeRouter.createRemoteObj<ConfigServerRpcApi>(peer, "ConfigServerRpcApi");
+}
+
+export function createDesktopBoardServerRpcObject(peer: BridgePeer): Promise<RemoteObject<DesktopBoardServerRpcApi>> {
+  return BridgeRouter.createRemoteObj<DesktopBoardServerRpcApi>(peer, "DesktopBoardServerRpcApi");
 }
 
 export function createTasksServerRpcObject(

@@ -16,6 +16,7 @@ public:
   DDWIN_PROC_CHAIN_DEFINE(BoardWindow, ddnative_window);
   void applyConfig(const BoardConfig& config);
   void setActive(bool isActive);
+  void finishCurrentOperation();
   bool isActive() const { return _isActive; }
   bool onMouseEvent(const MouseEvent& event);
   bool onKeyboardEvent(const KeyboardEvent& event);
@@ -43,6 +44,7 @@ private:
   HWND _toolbarHwnd = nullptr;
   unsigned _pressedButtons = 0;
   bool _isToolbarGesture = false;
+  bool _activateText = false;
 };
 
 }

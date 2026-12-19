@@ -8,7 +8,7 @@ namespace magichat::nativeWorker::desktopOverlay {
 class EditableDrawer : public BoardOperationDrawer {
 public:
   bool onMouseEvent(const MouseEvent& event) override;
-  void onFinish() final;
+  void onFinish() override;
   void clear() override;
 
 protected:
@@ -20,6 +20,7 @@ protected:
   virtual void onResize(EditHitTest& hit, POINT offset) = 0;
 
   void enterEditing(POINT position);
+  bool isDragging() const { return _isDragging; }
   bool _editing = false;
 
 private:

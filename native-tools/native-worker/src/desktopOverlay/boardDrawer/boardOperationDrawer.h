@@ -18,7 +18,6 @@ public:
   virtual bool isFinished() const { return _isFinished; }
   bool isDirty() const override { return _isDirty; }
   virtual bool onMouseEvent(const MouseEvent& event) = 0;
-  virtual void onKeyboardEvent(const KeyboardEvent&) {}
   void onDisplayBoundsChange(const RECT&) override {}
   virtual void onFinish() {
     _isFinished = true;

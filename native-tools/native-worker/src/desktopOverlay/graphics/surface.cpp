@@ -42,6 +42,23 @@ Surface::~Surface() {
   SelectObject(_dc.get(), _previous);
 }
 
+void Surface::printClient(HWND window, BYTE background) {
+  std::memset(pixels(), background, static_cast<std::size_t>(width()) * height() * 4);
+  SendMessageW(window, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(_dc.get()), PRF_CLIENT);
+  GdiFlush();
+}
+
+RECT Surface::drawAt(const Surface& source, POINT origin) {
+  withGraphics([&](Gdiplus::Graphics& graphics) {
+    requireGraphics(graphics.DrawImage(source._graphicsBitmap.get(), static_cast<int>(origin.x), static_cast<int>(origin.y)));
+  });
+  const RECT frame{origin.x, origin.y, origin.x + source.width(), origin.y + source.height()};
+  const RECT canvas{0, 0, width(), height()};
+  RECT bounds{};
+  IntersectRect(&bounds, &frame, &canvas);
+  return bounds;
+}
+
 void Surface::clear() {
   std::memset(pixels(), 0, static_cast<std::size_t>(width()) * height() * 4);
 }

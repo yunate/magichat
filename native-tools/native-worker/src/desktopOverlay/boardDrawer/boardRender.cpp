@@ -1,6 +1,7 @@
 #include "boardRender.h"
 #include "penDrawer.h"
 #include "rectangleDrawer.h"
+#include "textEditDrawer.h"
 #include "../graphics/gdiPlus.h"
 
 #include <stdexcept>
@@ -16,6 +17,29 @@ BoardRender::BoardRender(const BoardConfig& config, std::function<void(HCURSOR)>
 
 void BoardRender::apply(const BoardConfig& config) {
   _config = config;
+  if (_textEditDrawer) {
+    _textEditDrawer->applyConfig(config.text);
+  } else if (!_currentDrawer) {
+    setIdleCursor();
+  }
+}
+
+void BoardRender::setIdleCursor() {
+  _onCursorChange(LoadCursorW(nullptr, _config.left == BoardOperationType::TEXT ? IDC_IBEAM : IDC_CROSS));
+}
+
+void BoardRender::onToolbarPress() {
+  if (!_textEditDrawer || _textEditDrawer->shouldFinishOnToolbarPress()) {
+    finishCurrentOperation();
+  }
+}
+
+bool BoardRender::acceptsKeyboardInput() const {
+  return _textEditDrawer && _textEditDrawer->hasFocus();
+}
+
+bool BoardRender::isComposing() const {
+  return _textEditDrawer && _textEditDrawer->isComposing();
 }
 
 void BoardRender::onDisplayBoundsChange() {
@@ -26,12 +50,14 @@ void BoardRender::onKeyboardEvent(const KeyboardEvent& event) {
   if (_currentDrawer) {
     if (event.isDown && event.virtualKey == VK_ESCAPE) {
       _currentDrawer->clear();
-      _currentDrawer.reset();
+      resetCurrentDrawer();
+      setIdleCursor();
       markDirty(true);
       return;
     }
-    _currentDrawer->onKeyboardEvent(event);
-    finishOperation();
+    if (_textEditDrawer) {
+      _textEditDrawer->onKeyboardEvent(event);
+    }
   }
 }
 
@@ -39,8 +65,8 @@ void BoardRender::clear() {
   if (_currentDrawer) {
     _currentDrawer->clear();
   }
-  _onCursorChange(LoadCursorW(nullptr, IDC_CROSS));
-  _currentDrawer.reset();
+  resetCurrentDrawer();
+  setIdleCursor();
   _historyDrawers.clear();
   _redoHistoryDrawers.clear();
   _isHistoryDirty = true;
@@ -51,16 +77,31 @@ bool BoardRender::isDirty() const {
   return Render::isDirty() || (_currentDrawer && _currentDrawer->isDirty());
 }
 
-std::unique_ptr<BoardOperationDrawer> BoardRender::createOperation(MouseButton button) {
+void BoardRender::createOperation(MouseButton button) {
   if (button != MouseButton::LEFT && button != MouseButton::RIGHT) {
     throw std::invalid_argument("Desktop board operation creation requires a left or right button.");
   }
   const auto operation = button == MouseButton::LEFT ? _config.left : _config.right;
   switch (operation) {
-    case BoardOperationType::PENCIL: return std::make_unique<PenDrawer>(_config.pencil, _onCursorChange);
-    case BoardOperationType::RECTANGLE: return std::make_unique<RectangleDrawer>(_config.rectangle, _onCursorChange);
+    case BoardOperationType::PENCIL:
+      _currentDrawer = std::make_unique<PenDrawer>(_config.pencil, _onCursorChange);
+      return;
+    case BoardOperationType::RECTANGLE:
+      _currentDrawer = std::make_unique<RectangleDrawer>(_config.rectangle, _onCursorChange);
+      return;
+    case BoardOperationType::TEXT: {
+      auto drawer = std::make_unique<TextEditDrawer>(_config.text, displayBounds(), _onCursorChange);
+      _textEditDrawer = drawer.get();
+      _currentDrawer = std::move(drawer);
+      return;
+    }
   }
   throw std::invalid_argument("Invalid desktop board tool.");
+}
+
+void BoardRender::resetCurrentDrawer() {
+  _textEditDrawer = nullptr;
+  _currentDrawer.reset();
 }
 
 void BoardRender::finishCurrentOperation() {
@@ -74,8 +115,18 @@ void BoardRender::finishOperation() {
   if (!_currentDrawer->isFinished()) {
     return;
   }
-  _historyDrawers.push_back(std::move(_currentDrawer));
-  _redoHistoryDrawers.clear();
+  std::unique_ptr<IDrawer> result;
+  if (_textEditDrawer) {
+    result = _textEditDrawer->takeResult();
+    resetCurrentDrawer();
+  } else {
+    result = std::move(_currentDrawer);
+  }
+  if (result) {
+    _historyDrawers.push_back(std::move(result));
+    _redoHistoryDrawers.clear();
+  }
+  setIdleCursor();
   markDirty(true);
 }
 
@@ -84,7 +135,7 @@ void BoardRender::undo() {
   if (_currentDrawer || _historyDrawers.empty()) {
     return;
   }
-  _onCursorChange(LoadCursorW(nullptr, IDC_CROSS));
+  setIdleCursor();
   _redoHistoryDrawers.push_back(std::move(_historyDrawers.back()));
   _historyDrawers.pop_back();
   _isHistoryDirty = true;
@@ -106,7 +157,7 @@ void BoardRender::onMouseEvent(const MouseEvent& event) {
       (event.button != MouseButton::LEFT && event.button != MouseButton::RIGHT)) {
       return;
     }
-    _currentDrawer = createOperation(event.button);
+    createOperation(event.button);
   }
   _currentDrawer->onMouseEvent(event);
   finishOperation();

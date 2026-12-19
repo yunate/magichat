@@ -3,6 +3,8 @@ export enum NativeWorkerMessageId {
   SHUTDOWN = 2,
   MOUSE_TRAIL_UPDATE_CONFIG = 3,
   DESKTOP_BOARD_UPDATE_CONFIG = 4,
+  DESKTOP_BOARD_FINISH_CURRENT_OPERATION = 5,
+  DESKTOP_BOARD_LIST_FONTS = 6,
 }
 
 export enum NativeWorkerHostMessageId {

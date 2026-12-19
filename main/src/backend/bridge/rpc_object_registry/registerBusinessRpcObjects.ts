@@ -1,6 +1,8 @@
 import type { BridgeRouter } from "../../../../../common/ipc_bridge/rpc";
 import type { CommandStorageServerRpcApi } from "../../../../../common/command";
 import type { ConfigServerRpcApi } from "../../../../../common/config/configRpcApi";
+import type { DesktopBoardServerRpcApi } from "../../../../../common/config/desktopBoardRpcApi";
+import { gNativeWorkerService } from "../../services/nativeWorker/nativeWorkerService";
 import type { FileOccupancyServerRpcApi } from "../../../../../common/fileOccupancy";
 import type { TasksServerRpcApi } from "../../../../../common/tasks/tasksRpcApi";
 import type { TerminalRuntimeServiceApi } from "../../../../../common/terminal";
@@ -19,6 +21,7 @@ export class BackendBusinessRpcObjectRegistry {
     router.registerRemoteObj("CommandStorageServerRpcApi", (peer): CommandStorageServerRpcApi => gCommandService.createRpcObject(peer));
     router.registerRemoteObj("FileOccupancyServerRpcApi", (peer): FileOccupancyServerRpcApi => new FileOccupancyRpcObject(peer));
     router.registerRemoteObj("ConfigServerRpcApi", (): ConfigServerRpcApi => gConfigManager);
+    router.registerRemoteObj("DesktopBoardServerRpcApi", (): DesktopBoardServerRpcApi => gNativeWorkerService.getDesktopBoardService());
     router.registerRemoteObj("TasksServerRpcApi", (): TasksServerRpcApi => gTaskManager);
     router.registerRemoteObj("ThemeServerRpcApi", (): ThemeServerRpcApi => gThemeManager);
     router.registerRemoteObj("UpdateServerRpcApi", (): UpdateServerRpcApi => gUpdateService);

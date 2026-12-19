@@ -35,6 +35,8 @@ void BoardWindow::applyConfig(const BoardConfig& config) {
   _wakeKey.setKey(physicalKey(config.wakeKey));
   if (_renderer) {
     _renderer->apply(config);
+    _attachToolbar();
+    return;
   }
   _syncResources();
 }
@@ -46,6 +48,12 @@ bool BoardWindow::init_window() {
     get_class_name(), m_title.c_str(), WS_POPUP, 0, 0, 1, 1,
     nullptr, nullptr, dd::ddmoudle_utils::get_moudleW(), this);
   return m_hWnd != nullptr;
+}
+
+void BoardWindow::finishCurrentOperation() {
+  if (_renderer) {
+    _renderer->finishCurrentOperation();
+  }
 }
 
 void BoardWindow::setActive(bool isActive) {
@@ -62,10 +70,11 @@ void BoardWindow::_syncResources() {
     native::requireWindows(init_window(), "Create desktop board window");
     _attachToolbar();
     native::requireWindows(SetTimer(m_hWnd, 1, 10, nullptr) != 0, "Start desktop board frame timer");
-    setCursor(LoadCursorW(nullptr, IDC_CROSS));
+    _renderer->setIdleCursor();
     _renderer->markDirty(true);
   } else {
     _pressedButtons = 0;
+    _activateText = false;
     setCursor(LoadCursorW(nullptr, IDC_ARROW));
     if (m_hWnd) {
       _detachToolbar();
@@ -121,7 +130,7 @@ bool BoardWindow::onMouseEvent(const MouseEvent& event) {
   const bool firstDown = _pressedButtons == 0 && event.type == MouseEventType::BUTTON_DOWN;
   if (_routeToToolbar(event)) {
     if (firstDown) {
-      _renderer->finishCurrentOperation();
+      _renderer->onToolbarPress();
     }
     return false;
   }
@@ -129,14 +138,38 @@ bool BoardWindow::onMouseEvent(const MouseEvent& event) {
   const auto position = _renderer->toLocal({event.positionX, event.positionY});
   local.positionX = position.x;
   local.positionY = position.y;
+  const bool textDown = firstDown && !_renderer->acceptsKeyboardInput() &&
+    ((event.button == MouseButton::LEFT && _config.left == BoardOperationType::TEXT) ||
+     (event.button == MouseButton::RIGHT && _config.right == BoardOperationType::TEXT)) &&
+    WindowFromPoint({event.positionX, event.positionY}) == m_hWnd;
   _renderer->onMouseEvent(local);
-  return true;
+  _activateText = textDown && !_renderer->acceptsKeyboardInput();
+  return !_activateText;
 }
 
 bool BoardWindow::onKeyboardEvent(const KeyboardEvent& event) {
   if (_wakeKey.onKeyboardEvent(event, GetTickCount64())) {
     _onActiveChange(!_isActive);
     return true;
+  }
+  if (_renderer && _renderer->acceptsKeyboardInput()) {
+    if (_renderer->isComposing()) {
+      return false;
+    }
+    const bool shortcut = _wakeKey.isCtrlDown() && !_wakeKey.isAltDown();
+    if (event.virtualKey == VK_ESCAPE || (shortcut && (event.virtualKey == 'B' || event.virtualKey == 'I' || event.virtualKey == 'U'))) {
+      if (event.isDown) {
+        _renderer->onKeyboardEvent(event);
+      }
+      return true;
+    }
+    if (shortcut && event.virtualKey == VK_RETURN) {
+      if (event.isDown) {
+        _renderer->finishCurrentOperation();
+      }
+      return true;
+    }
+    return false;
   }
   if (!_isActive) return false;
   if ((event.virtualKey == 'Z' || event.virtualKey == 'Y') &&
@@ -180,7 +213,7 @@ bool BoardWindow::win_proc(HWND window, UINT message, WPARAM word, LPARAM data, 
   try {
     switch (message) {
       case WM_NCHITTEST: result = HTCLIENT; return true;
-      case WM_MOUSEACTIVATE: result = MA_NOACTIVATE; return true;
+      case WM_MOUSEACTIVATE: result = _activateText ? MA_ACTIVATE : MA_NOACTIVATE; return true;
       case WM_SETCURSOR:
         if (!_isActive || LOWORD(data) != HTCLIENT) return false;
         SetCursor(_cursor);

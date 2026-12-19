@@ -35,8 +35,8 @@
                                         ],
                          "buildScript":  "native-worker/src/build-native.bat",
                          "targetPath":  "native-worker/bin/native-worker.exe",
-                         "sourceHash":  "82fef77939063d158510da23a63eb9b7bf9302670f3158b1361b4c1a7cea02b8",
-                         "targetHash":  "1eafb02ce760b1c595b2ed6906dfd766af56822a8cbcc8eb44447fd6462edff7"
+                         "sourceHash":  "5f09303940b1fa14e335111efdd2cd239c2a56ce8d8bbf5b37bbc7121b011556",
+                         "targetHash":  "7e127f34929943a695bf9ce3346e832355aaff605749bd3b9933197553de0c68"
                      },
                      {
                          "name":  "cli-helper",

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from "vue";
-import { Check, Circle, Dot, GripVertical, PaintBucket, Pencil, Square, X } from "@lucide/vue";
+import { Bold, Check, ChevronDown, Circle, Dot, GripVertical, Italic, Minus, PaintBucket, Pencil, Plus, Square, Type, Underline, X } from "@lucide/vue";
 import { ChromePicker } from "vue-color";
 import "vue-color/style.css";
 import {
@@ -10,8 +10,9 @@ import {
   type BoardButton,
   type DesktopBoardConfig,
   type RectangleShape,
+  type TextConfig,
 } from "../../../../common/config/desktopBoard";
-import { createBoardToolbarServerRpcObject, createConfigServerRpcObject } from "../../bridge/remote_rpc_objects/remoteServerRpcObjects";
+import { createBoardToolbarServerRpcObject, createConfigServerRpcObject, createDesktopBoardServerRpcObject } from "../../bridge/remote_rpc_objects/remoteServerRpcObjects";
 import { createMessagePortPeer } from "../../../../common/ipc_bridge/messagePortPeer";
 import { BridgeRouter } from "../../../../common/ipc_bridge/rpc";
 import { waitForBridgePorts } from "../../bridge/waitForBridgePorts";
@@ -24,7 +25,16 @@ const shapes = [
 const tools = [
   { type: BoardOperationType.PENCIL, label: "铅笔", icon: Pencil },
   { type: BoardOperationType.RECTANGLE, label: "方框", icon: Square },
+  { type: BoardOperationType.TEXT, label: "文字", icon: Type },
 ] as const;
+const textModes = [
+  { key: "bold", label: "粗体", icon: Bold },
+  { key: "italic", label: "斜体", icon: Italic },
+  { key: "underline", label: "下划线", icon: Underline },
+] as const;
+const fonts = ref<string[]>([]);
+const isFontListOpen = ref(false);
+const draftSize = ref<number>();
 const selected = ref<DesktopBoardConfig>();
 const currentShape = computed(() => selected.value?.rectangle.shape ?? "rectangle");
 const expandedType = ref<BoardOperationType>();
@@ -50,8 +60,10 @@ async function connect() {
   const backend = createMessagePortPeer(backendPort, connectId);
   BridgeRouter.getRouter().startDispatchMessage(peer);
   BridgeRouter.getRouter().startDispatchMessage(backend);
-  const [toolbar, config] = await Promise.all([createBoardToolbarServerRpcObject(peer), createConfigServerRpcObject(backend)]);
-  return { toolbar, config };
+  const [toolbar, config, board] = await Promise.all([
+    createBoardToolbarServerRpcObject(peer), createConfigServerRpcObject(backend), createDesktopBoardServerRpcObject(backend),
+  ]);
+  return { toolbar, config, board };
 }
 
 const server = connect();
@@ -89,6 +101,8 @@ async function loadConfig(): Promise<void> {
 
 function onVisibilityChange(): void {
   if (document.hidden) {
+    isFontListOpen.value = false;
+    draftSize.value = undefined;
     draftWidth.value = undefined;
     draftOpacity.value = undefined;
     dragOffset = undefined;
@@ -104,28 +118,47 @@ document.addEventListener("visibilitychange", onVisibilityChange);
 onUnmounted(() => document.removeEventListener("visibilitychange", onVisibilityChange));
 
 async function selectTool(button: BoardButton, type: BoardOperationType): Promise<void> {
+  isFontListOpen.value = false;
+  draftSize.value = undefined;
   draft.value = "";
   draftWidth.value = undefined;
   draftOpacity.value = undefined;
   expandedType.value = expandedType.value === type ? undefined : type;
-  if (selected.value?.[button] !== type) {
+  if (type !== BoardOperationType.TEXT || selected.value?.[button] !== type) {
     await saveOperation({ button, type });
   }
 }
 
-function updateRange(event: Event, field: "width" | "opacity"): void {
+async function toggleFonts(): Promise<void> {
+  if (!fonts.value.length) {
+    try {
+      fonts.value = await (await server).board.listFonts();
+    } catch (error) {
+      errorText.value = "读取字体失败";
+      console.error(error);
+      return;
+    }
+  }
+  isFontListOpen.value = !isFontListOpen.value;
+  draft.value = "";
+}
+
+function updateRange(event: Event, field: "width" | "opacity" | "fontSize"): void {
   if (!(event.target instanceof HTMLInputElement)) {
     return;
   }
   if (field === "width") {
     draftWidth.value = event.target.valueAsNumber;
+  } else if (field === "fontSize") {
+    draftSize.value = event.target.valueAsNumber;
   } else {
     draftOpacity.value = event.target.valueAsNumber;
   }
 }
 
 type ToolChange = { button: BoardButton; type: BoardOperationType } | { type: BoardOperationType; color: string }
-  | { shape: RectangleShape } | { filled: boolean } | { type: BoardOperationType; width: number } | { opacity: number };
+  | { shape: RectangleShape } | { filled: boolean } | { type: BoardOperationType.PENCIL | BoardOperationType.RECTANGLE; width: number }
+  | { type: BoardOperationType; opacity: number } | { text: Partial<TextConfig> };
 
 async function saveOperation(change: ToolChange): Promise<void> {
   if (!selected.value || saving.value) {
@@ -133,11 +166,20 @@ async function saveOperation(change: ToolChange): Promise<void> {
   }
   saving.value = true;
   try {
-    const rpc = (await server).config;
+    const { board, config: rpc } = await server;
+    if ("button" in change && change.type !== BoardOperationType.TEXT) {
+      await board.finishCurrentOperation();
+      if (selected.value[change.button] === change.type) {
+        errorText.value = "";
+        return;
+      }
+    }
     await navigator.locks.request(DESKTOP_BOARD_CONFIG_KEY, async () => {
       const config = desktopBoardConfigSerializer.fromJson(await rpc.getJson(DESKTOP_BOARD_CONFIG_KEY));
       if ("button" in change) {
         config[change.button] = change.type;
+      } else if ("text" in change) {
+        Object.assign(config.text, change.text);
       } else if ("shape" in change) {
         config.rectangle.shape = change.shape;
       } else if ("filled" in change) {
@@ -145,12 +187,13 @@ async function saveOperation(change: ToolChange): Promise<void> {
       } else if ("width" in change) {
         config[change.type].width = change.width;
       } else if ("opacity" in change) {
-        config.rectangle.opacity = change.opacity;
+        config[change.type].opacity = change.opacity;
       } else {
         config[change.type].color = change.color;
       }
       await rpc.setJson(DESKTOP_BOARD_CONFIG_KEY, desktopBoardConfigSerializer.toJson(config));
       selected.value = config;
+      draftSize.value = undefined;
       draftWidth.value = undefined;
       draftOpacity.value = undefined;
       if ("color" in change) {
@@ -204,9 +247,15 @@ async function saveOperation(change: ToolChange): Promise<void> {
         @change="draftWidth !== undefined && saveOperation({ type: BoardOperationType.PENCIL, width: draftWidth })" />
       <output>{{ draftWidth ?? selected.pencil.width }}px</output>
     </label>
+    <div v-else class="modes" role="group" aria-label="文字样式">
+      <button v-for="mode in textModes" :key="mode.key" type="button" :title="mode.label" :aria-label="mode.label"
+        :aria-pressed="selected.text[mode.key]" :disabled="saving" @click="saveOperation({ text: { [mode.key]: !selected.text[mode.key] } })">
+        <component :is="mode.icon" :size="16" />
+      </button>
+    </div>
     <button type="button" class="custom" :title="`${activeTool.label}颜色 ${stroke.color}`"
       :aria-label="`${activeTool.label}自定义颜色`" :aria-expanded="!!draft" :disabled="saving"
-      :style="{ backgroundColor: draft || stroke.color }" @click="draft = draft ? '' : stroke.color"></button>
+      :style="{ backgroundColor: draft || stroke.color }" @click="isFontListOpen = false; draft = draft ? '' : stroke.color"></button>
     <div class="palette">
       <button v-for="color in colors" :key="color" type="button" :style="{ backgroundColor: color }"
         :aria-label="color" :title="color" :aria-pressed="stroke.color.toLowerCase() === color"
@@ -221,8 +270,26 @@ async function saveOperation(change: ToolChange): Promise<void> {
       <component :is="shape.icon" :class="shape.value" :size="18" aria-hidden="true" />
     </button>
   </div>
-  <div v-if="expandedType === BoardOperationType.RECTANGLE && selected" class="rectangle-settings">
-    <label v-if="!selected.rectangle.filled">
+  <template v-if="expandedType === BoardOperationType.TEXT && selected">
+    <div class="typography">
+      <button type="button" class="family" aria-label="字体" :title="selected.text.fontFamily" :aria-expanded="isFontListOpen" @click="toggleFonts">
+        <span>{{ selected.text.fontFamily }}</span><ChevronDown :size="14" />
+      </button>
+      <button type="button" title="减小字号" aria-label="减小字号" :disabled="saving || selected.text.fontSize <= 6"
+        @click="saveOperation({ text: { fontSize: selected.text.fontSize - 1 } })"><Minus :size="14" /></button>
+      <input type="range" min="6" max="144" step="1" aria-label="字号" :disabled="saving" :value="draftSize ?? selected.text.fontSize"
+        @input="updateRange($event, 'fontSize')" @change="draftSize !== undefined && saveOperation({ text: { fontSize: draftSize } })" />
+      <button type="button" title="增大字号" aria-label="增大字号" :disabled="saving || selected.text.fontSize >= 144"
+        @click="saveOperation({ text: { fontSize: selected.text.fontSize + 1 } })"><Plus :size="14" /></button>
+      <output>{{ draftSize ?? selected.text.fontSize }}pt</output>
+    </div>
+    <div v-if="isFontListOpen" class="font-list" role="group" aria-label="系统字体">
+      <button v-for="font in fonts" :key="font" type="button" :disabled="saving" :aria-pressed="selected.text.fontFamily === font"
+        @click="isFontListOpen = false; saveOperation({ text: { fontFamily: font } })">{{ font }}</button>
+    </div>
+  </template>
+  <div v-if="activeTool && activeTool.type !== BoardOperationType.PENCIL && selected && stroke" class="rectangle-settings">
+    <label v-if="activeTool.type === BoardOperationType.RECTANGLE && !selected.rectangle.filled">
       线宽
       <input type="range" min="1" max="24" step="1" aria-label="方框线宽" :disabled="saving"
         :value="draftWidth ?? selected.rectangle.width" @input="updateRange($event, 'width')"
@@ -231,10 +298,10 @@ async function saveOperation(change: ToolChange): Promise<void> {
     </label>
     <label>
       不透明度
-      <input type="range" min="10" max="100" step="1" aria-label="方框不透明度" :disabled="saving"
-        :value="draftOpacity ?? selected.rectangle.opacity" @input="updateRange($event, 'opacity')"
-        @change="draftOpacity !== undefined && saveOperation({ opacity: draftOpacity })" />
-      <output>{{ draftOpacity ?? selected.rectangle.opacity }}%</output>
+      <input type="range" min="10" max="100" step="1" :aria-label="`${activeTool.label}不透明度`" :disabled="saving"
+        :value="draftOpacity ?? stroke.opacity" @input="updateRange($event, 'opacity')"
+        @change="draftOpacity !== undefined && saveOperation({ type: activeTool.type, opacity: draftOpacity })" />
+      <output>{{ draftOpacity ?? stroke.opacity }}%</output>
     </label>
   </div>
   <div v-if="draft && activeTool" class="picker">
@@ -278,6 +345,14 @@ async function saveOperation(change: ToolChange): Promise<void> {
 .settings { margin-top: 3px; padding: 5px 4px 1px; border-top: 1px solid #484848; gap: 10px; }
 .modes, .pencil-width { display: flex; align-items: center; flex: 0 0 110px; gap: 4px; }
 .modes button { height: 36px; }
+.typography { display: grid; grid-template-columns: 1fr 28px 84px 28px 40px; gap: 4px; padding: 4px; align-items: center; color: #eee; font: 12px Consolas, monospace; }
+.typography button, .font-list button { height: 28px; font: 12px "Microsoft YaHei UI", sans-serif; }
+.typography .family { display: flex; justify-content: space-between; min-width: 0; background: #363636; }
+.family span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.typography input { min-width: 0; }
+.font-list { max-height: 168px; overflow-y: auto; scrollbar-color: #666 #242424; }
+.font-list button { width: 100%; justify-items: start; }
+.font-list button[aria-pressed="true"] { background: #325675; }
 .modes button[aria-pressed="true"], .shapes button[aria-pressed="true"] { background: #325675; color: #e3f4ff; }
 .shapes { display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 4px; color: #ddd; font: 12px "Microsoft YaHei", sans-serif; }
 .shapes span { margin-right: 6px; }

@@ -21,6 +21,8 @@ public:
   int width() const { return _width; }
   int height() const { return _height; }
   BYTE* pixels() const { return static_cast<BYTE*>(_bits); }
+  void printClient(HWND window, BYTE background);
+  RECT drawAt(const Surface& source, POINT origin);
   void clear();
   void withGraphics(const std::function<void(Gdiplus::Graphics&)>& draw);
   void composite(const Surface& source, const RECT& rect);

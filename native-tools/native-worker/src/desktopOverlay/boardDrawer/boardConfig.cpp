@@ -14,7 +14,24 @@ static BoardOperationType parseTool(const std::string& tool) {
   if (tool == "rectangle") {
     return BoardOperationType::RECTANGLE;
   }
+  if (tool == "text") {
+    return BoardOperationType::TEXT;
+  }
   throw std::runtime_error("Invalid desktop board tool.");
+}
+
+static TextConfig parseText(const json::Object& config) {
+  const auto& family = json::as_str(config, "fontFamily");
+  const auto size = json::as_s64(config, "fontSize");
+  const auto opacity = json::as_s64(config, "opacity");
+  wchar_t name[LF_FACESIZE]{};
+  if (family.find('\0') != std::string::npos ||
+      MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, family.c_str(), -1, name, LF_FACESIZE) <= 1 ||
+      size < 6 || size > 144 || opacity < 10 || opacity > 100) {
+    throw std::runtime_error("Invalid desktop board text configuration.");
+  }
+  return {name, static_cast<int>(size), json::as_boolean(config, "bold"), json::as_boolean(config, "italic"),
+    json::as_boolean(config, "underline"), native::colorUtil::rgb(json::as_str(config, "color"), "color"), static_cast<int>(opacity)};
 }
 
 static RectangleShape parseShape(const json::Object& rectangle) {
@@ -65,12 +82,16 @@ std::optional<BoardConfig> BoardConfig::parseConfig(const std::string& text) {
   }
   physicalKey(wakeKey);
   const auto& rectangle = json::as_obj(fields.at("rectangle"));
-  return BoardConfig{wakeKey, parseTool(json::as_str(fields, "left")), parseTool(json::as_str(fields, "right")),
+  BoardConfig config{wakeKey, parseTool(json::as_str(fields, "left")), parseTool(json::as_str(fields, "right")),
     parseStroke(json::as_obj(fields.at("pencil"))),
     RectangleConfig{parseStroke(rectangle), rectangle.contains("filled") && json::as_boolean(rectangle, "filled"),
       parseShape(rectangle)},
     static_cast<dd::u32>(toolbarHandle),
     static_cast<dd::u32>(toolbarProcessId)};
+  if (fields.contains("text") || config.left == BoardOperationType::TEXT || config.right == BoardOperationType::TEXT) {
+    config.text = parseText(json::as_obj(fields.at("text")));
+  }
+  return config;
 }
 
 }

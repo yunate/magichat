@@ -1,5 +1,33 @@
 const { spawnSync } = require("node:child_process");
+const { registerHooks } = require("node:module");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+function registerCommandEntry() {
+  const scriptPath = process.argv[1];
+  const commandPath = process.env.MAGICHAT_CLI_COMMAND_PATH;
+  if (!scriptPath?.endsWith(".mh.js") || !commandPath || !path.isAbsolute(commandPath)
+    || typeof registerHooks !== "function") {
+    return;
+  }
+
+  const entryPath = path.resolve(`${commandPath}.js`);
+  const entryUrl = pathToFileURL(entryPath).href;
+  const scriptUrl = pathToFileURL(scriptPath).href;
+  registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier === scriptPath || specifier === scriptUrl || specifier === entryPath || specifier === entryUrl) {
+        return { url: entryUrl, shortCircuit: true };
+      }
+      return nextResolve(specifier, context);
+    },
+    load(url, context, nextLoad) {
+      return nextLoad(url === entryUrl ? scriptUrl : url, context);
+    },
+  });
+}
+
+registerCommandEntry();
 
 const SCRIPT_COMMANDS = Object.freeze({
   powershell: Object.freeze([

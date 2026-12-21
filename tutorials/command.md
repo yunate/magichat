@@ -95,6 +95,11 @@ Set-Location "mh{__root__}"
 
 Node.js 字符串中使用 `` String.raw`mh{__current__}` ``, Python 中使用 `r"mh{__current__}"`, 避免 Windows 路径中的反斜杠被解释为转义字符.
 
+运行已保存的 Command 时, 临时脚本仍写入 MagicHat 的临时目录. 模块查找以 `.mh` 文件所在目录为基准, 不依赖终端的自定义工作目录:
+
+- Node.js 22.15+ (23.x 需 23.5+) 使用 `module.registerHooks` 映射入口. `import` 和 `require` 可以加载同目录文件及沿目录向上查找的 `node_modules` 包. 不支持该 API 的 Node.js 版本仍按临时文件路径解析.
+- Python 将 `.mh` 所在目录加入 `sys.path`, 可直接 `import` 同目录模块. `__file__` 仍指向临时脚本.
+
 Folder 和 Workspace Env 编辑器没有当前执行的 Command, 因而只提供 `__root__`. 在它们的参数值中引用 `__current__` 或 `__current_folder__` 时, 要到 Command 编辑器或执行解析时才有对应值, 单独编辑这些作用域时会显示未解析提示. `mhcall` 使用被调用 Command 的路径, 而不是调用方路径.
 
 ## CLI

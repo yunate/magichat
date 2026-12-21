@@ -25,6 +25,7 @@ type TerminalRuntime = Readonly<{
   rpcPty: PtyApi;
   callback: TerminalCallback;
   terminalType: TerminalType;
+  useCommandDirectory: boolean;
   isUAC: boolean;
   temporaryFiles: Set<string>;
 }>;
@@ -88,7 +89,7 @@ export class TerminalRuntimeService implements TerminalRuntimeServiceApi {
     const runtime = this._requireRuntime(terminalId);
     terminalRunRequestSerializer.validate(request);
     const preparedRun = await this._prepareRun(runtime, request);
-    await runtime.rpcPty.write(`${this._createRunInvocation(runtime.terminalType, preparedRun)}\r`);
+    await runtime.rpcPty.write(`${this._createRunInvocation(runtime, preparedRun)}\r`);
   }
 
   public async prepareRun(terminalId: string, request: TerminalRunRequest): Promise<string> {
@@ -111,6 +112,7 @@ export class TerminalRuntimeService implements TerminalRuntimeServiceApi {
       rpcPty,
       callback: ptyCallback,
       terminalType: options.terminalType,
+      useCommandDirectory: gPtyFactory.resolveInitialPath(options.initialPath) === gPtyFactory.temporaryDirectory,
       isUAC: options.isUAC,
       temporaryFiles,
     });
@@ -159,7 +161,8 @@ export class TerminalRuntimeService implements TerminalRuntimeServiceApi {
     await fs.mkdir(temporaryDirectory, { recursive: true });
     const basePath = path.join(temporaryDirectory, request.scriptId);
     const execution = createScriptExecution(request.scriptType, request.scriptContent, basePath);
-    const scriptPath = `${basePath}${execution.extension}`;
+    const isModuleScript = request.scriptType === "node" || request.scriptType === "python";
+    const scriptPath = `${basePath}${isModuleScript ? ".mh" : ""}${execution.extension}`;
     await this._writeTemporaryFile(runtime.temporaryFiles, scriptPath, execution.content);
     return {
       scriptType: request.scriptType,
@@ -168,11 +171,16 @@ export class TerminalRuntimeService implements TerminalRuntimeServiceApi {
     };
   }
 
-  private _createRunInvocation(terminalType: TerminalType, preparedRun: PreparedRun): string {
-    if (terminalType === "cmd") {
-      return `call mhrun ${preparedRun.scriptType} ${this._quoteCmdArgument(preparedRun.scriptPath)} ${this._quoteCmdArgument(preparedRun.commandPath)}`;
+  private _createRunInvocation(runtime: TerminalRuntime, preparedRun: PreparedRun): string {
+    const directory = runtime.useCommandDirectory && path.isAbsolute(preparedRun.commandPath)
+      ? path.dirname(preparedRun.commandPath)
+      : null;
+    if (runtime.terminalType === "cmd") {
+      const prefix = directory === null ? "" : `cd /d ${this._quoteCmdArgument(directory)} && `;
+      return `${prefix}call mhrun ${preparedRun.scriptType} ${this._quoteCmdArgument(preparedRun.scriptPath)} ${this._quoteCmdArgument(preparedRun.commandPath)}`;
     }
-    return `mhrun ${preparedRun.scriptType} ${this._quotePowerShellArgument(preparedRun.scriptPath)} ${this._quotePowerShellArgument(preparedRun.commandPath)}`;
+    const prefix = directory === null ? "" : `Set-Location -LiteralPath ${this._quotePowerShellArgument(directory)} -ErrorAction Stop; `;
+    return `${prefix}mhrun ${preparedRun.scriptType} ${this._quotePowerShellArgument(preparedRun.scriptPath)} ${this._quotePowerShellArgument(preparedRun.commandPath)}`;
   }
 
   private _quoteCmdArgument(value: string): string {

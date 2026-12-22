@@ -207,7 +207,10 @@ export function getTextEditParamKeyError(
   if (!MacroParser.validateParamPairs(new Map([[param.key, ""]])).isValid) {
     return "Key must start with a letter or underscore and use letters, numbers, underscores, dots, or dashes without empty segments.";
   }
-  const previousIndex = params.findIndex((candidate) => candidate.key === param.key);
+  if (!param.enabled) {
+    return null;
+  }
+  const previousIndex = params.findIndex((candidate) => candidate.enabled && candidate.key === param.key);
   return previousIndex === index ? null : `Key duplicates row ${previousIndex + 1}.`;
 }
 

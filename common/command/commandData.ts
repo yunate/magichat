@@ -241,7 +241,12 @@ function validateCommandParams(value: unknown): asserts value is CommandParam[] 
   const keys = new Set<string>();
   for (const param of value) {
     commandParamSerializer.validate(param);
-    if (keys.has(param.key)) throw new Error("Command param keys must be unique");
+    if (!param.enabled) {
+      continue;
+    }
+    if (keys.has(param.key)) {
+      throw new Error("Command param keys must be unique");
+    }
     keys.add(param.key);
   }
 }

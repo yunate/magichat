@@ -20,7 +20,7 @@ import {
 import type { DesktopBoardClientRpcApi } from "../../../../common/config/desktopBoardRpcApi";
 import { createBoardToolbarServerRpcObject, createConfigServerRpcObject, createDesktopBoardServerRpcObject } from "../../bridge/remote_rpc_objects/remoteServerRpcObjects";
 import { createMessagePortPeer } from "../../../../common/ipc_bridge/messagePortPeer";
-import { BridgeRouter } from "../../../../common/ipc_bridge/rpc";
+import { BridgeRouter } from "../../../../vendor/ddts-ws-bridge/src/rpc";
 import { waitForBridgePorts } from "../../bridge/waitForBridgePorts";
 
 const shapes = [

@@ -3,9 +3,9 @@ import { spawn } from "node:child_process";
 import net from "node:net";
 import type { Server, Socket } from "node:net";
 import { DEFAULT_COMMAND_TERMINAL_INITIAL_PATH } from "../../../../../common/config/command";
-import { BridgePeer } from "../../../../../common/ipc_bridge/peer";
+import { BridgePeer } from "../../../../../vendor/ddts-ws-bridge/src/peer";
 import { PipeBridgeSocket } from "../../../../../common/ipc_bridge/pipeBridgeSocket";
-import { BridgeRouter, type RemoteObject } from "../../../../../common/ipc_bridge/rpc";
+import { BridgeRouter, type RemoteObject } from "../../../../../vendor/ddts-ws-bridge/src/rpc";
 import type { TerminalRuntimeServiceApi } from "../../../../../common/terminal";
 import type { FileServerRpcApi } from "../../../../../common/file/fileRpcApi";
 import type {

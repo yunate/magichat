@@ -2,3 +2,7 @@
     path = native-tools/vendor/dd
     url = https://github.com/yunate/dd.git
     branch = main
+[submodule "vendor/ddts-ws-bridge"]
+	path = vendor/ddts-ws-bridge
+	url = https://github.com/yunate/ddts-ws-bridge.git
+	branch = main

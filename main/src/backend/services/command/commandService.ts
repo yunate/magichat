@@ -4,7 +4,7 @@ import {
   type CommandEnvUpdate,
   type CommandStorageServerRpcApi,
 } from "../../../../../common/command";
-import type { BridgePeer } from "../../../../../common/ipc_bridge/peer";
+import type { BridgePeer } from "../../../../../vendor/ddts-ws-bridge/src/peer";
 import { CommandStorageRpcObject } from "./commandStorageRpcObject";
 import { gTerminalRuntimeService } from "../terminal/terminalRuntimeService";
 

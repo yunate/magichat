@@ -5,6 +5,7 @@
   "description": "MagicHat Electron renderer built with Vue 3 and Vite.",
   "type": "module",
   "scripts": {
+    "prebuild": "..\\scripts\\update-bridge.bat",
     "build": "vue-tsc --noEmit && vite build",
     "typecheck": "vue-tsc --noEmit"
   },

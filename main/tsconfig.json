@@ -12,10 +12,8 @@
   "include": [
     "src",
     "../common/validator.ts",
-    "../common/ipc_bridge/peer.ts",
     "../common/ipc_bridge/messagePortPeer.ts",
     "../common/ipc_bridge/messagePortProtocol.ts",
-    "../common/ipc_bridge/rpc.ts",
     "../common/config/**/*.ts",
     "../common/tasks/**/*.ts",
     "../common/terminal/**/*.ts",

@@ -5,8 +5,8 @@ import type { ConfigServerRpcApi } from "../../common/config/configRpcApi";
 import type { ThemeServerRpcApi } from "../../common/theme/themeRpcApi";
 import { createMessagePortPeer } from "../../common/ipc_bridge/messagePortPeer";
 import { BRIDGE_CONNECT_ACCEPT, type BackendBridgeConnectAccept } from "../../common/ipc_bridge/messagePortProtocol";
-import type { BridgePeer } from "../../common/ipc_bridge/peer";
-import { BridgeRouter, type RemoteObject } from "../../common/ipc_bridge/rpc";
+import type { BridgePeer } from "../../vendor/ddts-ws-bridge/src/peer";
+import { BridgeRouter, type RemoteObject } from "../../vendor/ddts-ws-bridge/src/rpc";
 import { createBackendLifecycleServerRpcObject, createConfigServerRpcObject, createThemeServerRpcObject } from "./bridge/remote_rpc_objects/backend";
 import { gApplicationPaths } from "./infra/applicationPaths";
 

@@ -5,7 +5,7 @@ import { Terminal as XtermTerminal, type IDisposable, type ITheme } from "@xterm
 import { nextTick, onBeforeUnmount, ref, useTemplateRef } from "vue";
 import type { CSSProperties } from "vue";
 import { FunnelTask } from "../../../../common/funnelTask";
-import { BridgeRouter, type RemoteObject } from "../../../../common/ipc_bridge/rpc";
+import { BridgeRouter, type RemoteObject } from "../../../../vendor/ddts-ws-bridge/src/rpc";
 import { terminalDimensionsSerializer, type PtyApi, type TerminalRunRequest, type TerminalRuntimeServiceApi, type TerminalType } from "../../../../common/terminal";
 import { confirmActionDialog } from "../confirmDialog";
 import FindBar from "../FindBar.vue";

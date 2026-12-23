@@ -1,4 +1,4 @@
-import { BridgePeer, type BridgeSocket, type PeerOptions } from "./peer";
+import { BridgePeer, type BridgeSocket, type PeerOptions } from "../../vendor/ddts-ws-bridge/src/peer";
 import {
   parseBridgeTransportMessage,
   type BridgeTransportMessage,

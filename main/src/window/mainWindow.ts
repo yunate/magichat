@@ -1,5 +1,5 @@
 import { BrowserWindow } from "electron";
-import type { BridgePeer } from "../../../common/ipc_bridge/peer";
+import type { BridgePeer } from "../../../vendor/ddts-ws-bridge/src/peer";
 import {
   GLOBAL_CONFIG_KEY,
   globalConfigSerializer,
@@ -44,8 +44,12 @@ export class MainWindow extends Window {
       if (url !== browserWindow.webContents.getURL()) event.preventDefault();
     });
     browserWindow.webContents.on("will-attach-webview", (event) => event.preventDefault());
-    browserWindow.maximize();
-    browserWindow.show();
+    if (process.argv.includes(Window.START_AT_LOGIN_ARGUMENT)) {
+      browserWindow.once("show", () => browserWindow.maximize());
+    } else {
+      browserWindow.maximize();
+      browserWindow.show();
+    }
     return browserWindow;
   }
 

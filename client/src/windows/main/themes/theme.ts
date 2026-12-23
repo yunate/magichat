@@ -3,7 +3,7 @@ import {
   GLOBAL_CONFIG_KEY,
   globalConfigSerializer,
 } from "../../../../../common/config/global";
-import type { RemoteObject } from "../../../../../common/ipc_bridge/rpc";
+import type { RemoteObject } from "../../../../../vendor/ddts-ws-bridge/src/rpc";
 import type { ThemeDefinition } from "../../../../../common/theme";
 import type { ThemeServerRpcApi } from "../../../../../common/theme/themeRpcApi";
 

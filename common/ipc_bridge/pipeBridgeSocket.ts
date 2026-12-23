@@ -1,5 +1,5 @@
 import type { Socket } from "node:net";
-import type { BridgeSocket } from "./peer";
+import type { BridgeSocket } from "../../vendor/ddts-ws-bridge/src/peer";
 
 const MAX_MESSAGE_LENGTH = 64 * 1024 * 1024;
 const MESSAGE_LENGTH_SIZE = 4;

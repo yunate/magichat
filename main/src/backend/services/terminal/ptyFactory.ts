@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import * as inspector from "node:inspector";
 import os from "node:os";
 import path from "node:path";
-import { BridgeRouter } from "../../../../../common/ipc_bridge/rpc";
+import { BridgeRouter } from "../../../../../vendor/ddts-ws-bridge/src/rpc";
 import {
   CLI_PAGE_COMMAND,
   CLI_TERMINAL_ID_ENVIRONMENT_KEY,

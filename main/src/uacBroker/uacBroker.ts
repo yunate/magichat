@@ -5,9 +5,9 @@ import { applicationPathsOptionsSerializer, type ApplicationPathsOptions } from 
 import type { TerminalRuntimeServiceApi } from "../../../common/terminal";
 import type { FileServerRpcApi } from "../../../common/file/fileRpcApi";
 import { ValidateUtils } from "../../../common/validator";
-import { BridgePeer } from "../../../common/ipc_bridge/peer";
+import { BridgePeer } from "../../../vendor/ddts-ws-bridge/src/peer";
 import { PipeBridgeSocket } from "../../../common/ipc_bridge/pipeBridgeSocket";
-import { BridgeRouter } from "../../../common/ipc_bridge/rpc";
+import { BridgeRouter } from "../../../vendor/ddts-ws-bridge/src/rpc";
 import type {
   NativeWorkerEventsClientRpcApi,
   UacBrokerReadyInfo,

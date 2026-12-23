@@ -27,7 +27,7 @@ import type {
   TreeViewEntityData,
   TreeViewStorageRoot,
 } from "../../../../../../common/treeView";
-import { BridgeRouter, type RemoteObject } from "../../../../../../common/ipc_bridge/rpc";
+import { BridgeRouter, type RemoteObject } from "../../../../../../vendor/ddts-ws-bridge/src/rpc";
 import { disposeCommandClient } from "../../../../bridge/remote_rpc_objects/commandStorage";
 import {
   confirmActionDialog,

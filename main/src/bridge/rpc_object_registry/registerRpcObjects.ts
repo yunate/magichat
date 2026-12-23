@@ -1,6 +1,6 @@
 import type { BoardToolbarServerRpcApi, WindowServerRpcApi } from "../../../../common/window/windowRpcApi";
 import { BoardToolbarRpcObject } from "../../window/boardToolbarRpcObject";
-import type { BridgeRouter } from "../../../../common/ipc_bridge/rpc";
+import type { BridgeRouter } from "../../../../vendor/ddts-ws-bridge/src/rpc";
 import type { PlatformServerRpcApi } from "../../../../common/platform/platformRpcApi";
 import { PlatformRpcObject } from "../../platform/platformRpcObject";
 import { gBackendProcess } from "../../backendProcess";

@@ -8,6 +8,19 @@ upstream repository. This document is not a completed release license audit;
 the dependency inventory and required license copies must be checked before
 claiming eligibility for sponsored code signing.
 
+## ddts-ws-bridge
+
+- Source: https://github.com/yunate/ddts-ws-bridge.
+- Peer and RPC source are bundled from the `vendor/ddts-ws-bridge` Git
+  submodule. Builds update that submodule from remote `main`, like dd.
+- The upstream package manifest declares MIT. The reviewed revision
+  `535f5998a8c65e06e7f414a77d654abe28fa5df4` does not contain a standalone
+  LICENSE file; the complete upstream license notice remains part of the
+  release license audit.
+- MagicHat retains its own MessagePort and named-pipe transports. The
+  upstream WebSocket adapters and their `ws` dependency are not bundled
+  through this integration.
+
 ## ddwhouses and ddbase
 
 - ddwhouses source: https://github.com/yunate/ddwhouses

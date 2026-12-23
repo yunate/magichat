@@ -8,8 +8,8 @@ import type {
   ProcessIdentity,
   TerminateProcessTreeResult,
 } from "../../../../common/fileOccupancy";
-import type { BridgePeer } from "../../../../common/ipc_bridge/peer";
-import type { RemoteObject } from "../../../../common/ipc_bridge/rpc";
+import type { BridgePeer } from "../../../../vendor/ddts-ws-bridge/src/peer";
+import type { RemoteObject } from "../../../../vendor/ddts-ws-bridge/src/rpc";
 
 type QueryOperation = {
   child: ChildProcess | null;

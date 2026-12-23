@@ -3,8 +3,8 @@ import { execFile } from "node:child_process";
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { BridgePeer } from "../../../common/ipc_bridge/peer";
-import type { RemoteObject } from "../../../common/ipc_bridge/rpc";
+import type { BridgePeer } from "../../../vendor/ddts-ws-bridge/src/peer";
+import type { RemoteObject } from "../../../vendor/ddts-ws-bridge/src/rpc";
 import type {
   WindowClientRpcApi,
   WindowServerRpcApi,
@@ -52,7 +52,8 @@ function isLaunchAtLoginEnabled(launcher: string): boolean {
   const paths = [getLoginItemPath(launcher), launcher];
   return paths.some((itemPath) => app.getLoginItemSettings({ path: itemPath }).launchItems.some((item) =>
     item.name === LOGIN_ITEM_NAME && item.scope === "user" && item.enabled
-    && [item.path, ...item.args].join(" ").toLowerCase() === launcher.toLowerCase()));
+    && [launcher, `${launcher} ${Window.START_AT_LOGIN_ARGUMENT}`].some((command) =>
+      [item.path, ...item.args].join(" ").toLowerCase() === command.toLowerCase())));
 }
 
 export abstract class Window implements WindowServerRpcApi {
@@ -88,7 +89,13 @@ export abstract class Window implements WindowServerRpcApi {
     if (launcher === null) {
       throw new Error("Start at login requires an installed copy of MagicHat.");
     }
-    app.setLoginItemSettings({ name: LOGIN_ITEM_NAME, path: getLoginItemPath(launcher), openAtLogin: enabled, enabled });
+    app.setLoginItemSettings({
+      name: LOGIN_ITEM_NAME,
+      path: getLoginItemPath(launcher),
+      args: [Window.START_AT_LOGIN_ARGUMENT],
+      openAtLogin: enabled,
+      enabled,
+    });
     return isLaunchAtLoginEnabled(launcher);
   }
 
@@ -196,6 +203,8 @@ export abstract class Window implements WindowServerRpcApi {
     event.preventDefault();
     this.browserWindow.hide();
   };
+
+  public static readonly START_AT_LOGIN_ARGUMENT = "--start-at-login";
 
   public readonly peer: BridgePeer;
   public readonly browserWindow: BrowserWindow;

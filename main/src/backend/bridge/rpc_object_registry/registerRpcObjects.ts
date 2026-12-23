@@ -1,6 +1,6 @@
 import type { BackendLifecycleServerRpcApi, BackendServerRpcApi } from "../../../../../common/backend/backendRpcApi";
-import type { BridgePeer } from "../../../../../common/ipc_bridge/peer";
-import type { BridgeRouter } from "../../../../../common/ipc_bridge/rpc";
+import type { BridgePeer } from "../../../../../vendor/ddts-ws-bridge/src/peer";
+import type { BridgeRouter } from "../../../../../vendor/ddts-ws-bridge/src/rpc";
 import type { TreeViewDataProvider } from "../../../../../common/treeView";
 import type { Backend } from "../../backend";
 import { gLocalTreeViewDataProvider } from "../../services/treeView/localTreeViewDataProvider";

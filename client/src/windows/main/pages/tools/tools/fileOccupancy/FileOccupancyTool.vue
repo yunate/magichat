@@ -8,7 +8,7 @@ import type {
   FileOccupancyServerRpcApi,
   FileOccupyingProcess,
 } from "../../../../../../../../common/fileOccupancy";
-import type { RemoteObject } from "../../../../../../../../common/ipc_bridge/rpc";
+import type { RemoteObject } from "../../../../../../../../vendor/ddts-ws-bridge/src/rpc";
 import ContextMenu from "../../../../../../components/ContextMenu.vue";
 import { confirmDialog } from "../../../../../../components/confirmDialog";
 import type {

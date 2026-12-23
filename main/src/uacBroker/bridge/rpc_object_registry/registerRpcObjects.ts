@@ -1,6 +1,6 @@
 import type { FileOccupancyUacServerRpcApi } from "../../../../../common/fileOccupancy";
 import type { UacBrokerServerRpcApi } from "../../../../../common/uac/uacBrokerRpcApi";
-import { BridgeRouter } from "../../../../../common/ipc_bridge/rpc";
+import { BridgeRouter } from "../../../../../vendor/ddts-ws-bridge/src/rpc";
 
 export class UacBrokerRpcObjectRegistry {
   public static register(

@@ -1,6 +1,6 @@
 import type { TaskEventsClientRpcApi } from "../../../../common/tasks/tasksRpcApi";
 import type { WindowClientRpcApi } from "../../../../common/window/windowRpcApi";
-import type { BridgeRouter } from "../../../../common/ipc_bridge/rpc";
+import type { BridgeRouter } from "../../../../vendor/ddts-ws-bridge/src/rpc";
 import { gWindowClientRpcObject } from "../../windows/main/windowClientRpcObject";
 import { TaskEventsClientRpcObject } from "../../windows/main/pages/taskCenter/taskEventsClientRpcObject";
 

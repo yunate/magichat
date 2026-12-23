@@ -3,7 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { createMessagePortPeer } from "../../../common/ipc_bridge/messagePortPeer";
 import { BRIDGE_CONNECT_ACCEPT } from "../../../common/ipc_bridge/messagePortProtocol";
-import { BridgeRouter } from "../../../common/ipc_bridge/rpc";
+import { BridgeRouter } from "../../../vendor/ddts-ws-bridge/src/rpc";
 import { gApplicationPaths } from "../infra/applicationPaths";
 import { gBackendProcess } from "../backendProcess";
 import { MainWindow } from "./mainWindow";

@@ -23,7 +23,7 @@ import {
   type TreeViewMoveParams,
   type TreeViewWorkspace,
 } from "../../../../../common/treeView";
-import { BridgeRouter, type RemoteObject } from "../../../../../common/ipc_bridge/rpc";
+import { BridgeRouter, type RemoteObject } from "../../../../../vendor/ddts-ws-bridge/src/rpc";
 import { gBackendPlatform } from "../../platform";
 import { TimerLogger } from "../../../infra/logger";
 import { MFFileSerializer, type MHFile } from "../../../infra/mhFile";

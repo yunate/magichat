@@ -3,7 +3,7 @@ import { app, BrowserWindow, dialog, Menu, Tray } from "electron";
 import type { Event } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import { BridgeRouter } from "../../common/ipc_bridge/rpc";
+import { BridgeRouter } from "../../vendor/ddts-ws-bridge/src/rpc";
 import { RpcObjectRegistry } from "./bridge/rpc_object_registry/registerRpcObjects";
 import { gApplicationPaths } from "./infra/applicationPaths";
 import { gLogger } from "./infra/logger";

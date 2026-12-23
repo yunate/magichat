@@ -107,7 +107,7 @@
                          "buildScript":  "launcher/src/build-native.bat",
                          "targetPath":  "launcher/bin/launcher.exe",
                          "sourceHash":  "c05f2d17cfc28ffa91bdc56d02465258971b4e514f7508c43daab1b75ce82741",
-                         "targetHash":  "25d6948b3426b23fd2fa555d32e555c3595844b2c4d646eca09b519df18c312c"
+                         "targetHash":  "63f01c0fd577f8db1d6cb0b044c143c3e8bd596e5903b6346caf75c60838bd34"
                      }
                  ]
 }

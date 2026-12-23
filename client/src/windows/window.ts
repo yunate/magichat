@@ -1,4 +1,4 @@
-import type { BridgePeer } from "../../../common/ipc_bridge/peer";
+import type { BridgePeer } from "../../../vendor/ddts-ws-bridge/src/peer";
 import type { BackendServerRpcApi } from "../../../common/backend/backendRpcApi";
 import { createMessagePortPeer } from "../../../common/ipc_bridge/messagePortPeer";
 import { waitForBridgePorts } from "../bridge/waitForBridgePorts";
@@ -9,7 +9,7 @@ import type { TerminalRuntimeServiceApi } from "../../../common/terminal";
 import type { ThemeServerRpcApi } from "../../../common/theme/themeRpcApi";
 import type { UpdateServerRpcApi } from "../../../common/update/updateRpcApi";
 import type { WindowServerRpcApi } from "../../../common/window/windowRpcApi";
-import { BridgeRouter, type RemoteObject } from "../../../common/ipc_bridge/rpc";
+import { BridgeRouter, type RemoteObject } from "../../../vendor/ddts-ws-bridge/src/rpc";
 import {
   createConfigServerRpcObject,
   createTasksServerRpcObject,

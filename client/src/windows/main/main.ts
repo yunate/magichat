@@ -9,7 +9,7 @@ import {
   globalConfigSerializer,
 } from "../../../../common/config/global";
 import type { ConfigServerRpcApi } from "../../../../common/config/configRpcApi";
-import type { RemoteObject } from "../../../../common/ipc_bridge/rpc";
+import type { RemoteObject } from "../../../../vendor/ddts-ws-bridge/src/rpc";
 import { Window } from "../window";
 import "./pages";
 import { gPageRegistry } from "./pages/registry";

@@ -13,10 +13,8 @@
     "src",
     "vite.config.ts",
     "../common/validator.ts",
-    "../common/ipc_bridge/peer.ts",
     "../common/ipc_bridge/messagePortPeer.ts",
     "../common/ipc_bridge/messagePortProtocol.ts",
-    "../common/ipc_bridge/rpc.ts",
     "../common/window/**/*.ts"
   ]
 }

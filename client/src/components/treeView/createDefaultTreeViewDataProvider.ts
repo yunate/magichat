@@ -1,4 +1,4 @@
-import type { RemoteObject } from "../../../../common/ipc_bridge/rpc";
+import type { RemoteObject } from "../../../../vendor/ddts-ws-bridge/src/rpc";
 import type { TreeViewDataProvider } from "../../../../common/treeView";
 import { createTreeViewDataProvider } from "../../bridge/remote_rpc_objects/treeViewDataProvider";
 import { gMainApplication } from "../../windows/main/main";

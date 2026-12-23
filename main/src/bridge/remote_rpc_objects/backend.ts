@@ -1,8 +1,8 @@
 import type { BackendLifecycleServerRpcApi } from "../../../../common/backend/backendRpcApi";
 import type { ConfigServerRpcApi } from "../../../../common/config/configRpcApi";
 import type { ThemeServerRpcApi } from "../../../../common/theme/themeRpcApi";
-import type { BridgePeer } from "../../../../common/ipc_bridge/peer";
-import { BridgeRouter, type RemoteObject } from "../../../../common/ipc_bridge/rpc";
+import type { BridgePeer } from "../../../../vendor/ddts-ws-bridge/src/peer";
+import { BridgeRouter, type RemoteObject } from "../../../../vendor/ddts-ws-bridge/src/rpc";
 
 export function createBackendLifecycleServerRpcObject(
   peer: BridgePeer,

@@ -4,11 +4,17 @@ Symmetric TypeScript bridge shared by Electron renderer, main, and local Node ch
 
 ## Layers
 
-- [`peer.ts`](peer.ts) defines `BridgePeer` and the transport-neutral `BridgeSocket`. It correlates string request and response envelopes by message ID and does not know RPC methods.
+- [`vendor/ddts-ws-bridge/src/peer.ts`](../../vendor/ddts-ws-bridge/src/peer.ts) owns `BridgePeer` and transport-neutral types. The upstream peer correlates string request and response envelopes by message ID and does not know RPC methods.
 - [`messagePortProtocol.ts`](messagePortProtocol.ts) defines the startup port-transfer event, transport envelopes, and boundary validators.
 - [`messagePortPeer.ts`](messagePortPeer.ts) adapts DOM `MessagePort` and Electron `MessagePortMain` through structural capability detection.
 - [`pipeBridgeSocket.ts`](pipeBridgeSocket.ts) adapts a connected Node socket with bounded length-prefixed UTF-8 string messages for local named-pipe RPC.
-- [`rpc.ts`](rpc.ts) adds typed routing and connection-scoped remote objects above `BridgePeer`.
+- [`vendor/ddts-ws-bridge/src/rpc.ts`](../../vendor/ddts-ws-bridge/src/rpc.ts) owns typed routing and connection-scoped remote objects.
+
+## Core ownership and builds
+
+- The Git submodule owns the only Peer/RPC implementation. Import its `src/peer` and `src/rpc` modules directly throughout MagicHat to share one router and remote-object marker per process. There are no local core forwarding files. Do not copy core code locally or import the upstream aggregate entry, which also exports WebSocket adapters.
+- `scripts/update-bridge.bat` uses the same remote-`main` update policy as dd. Aggregate build and startup commands synchronize before compilation and renderer-cache calculation, then mark nested stages as synchronized. Client and Electron build hooks also support direct builds. Tracked submodule edits or Git failures abort instead of building from an older checkout.
+- The renderer startup hash includes upstream Peer/RPC source and package metadata. Vite and esbuild bundle the imported TypeScript directly; the upstream examples, demo, WebSocket adapters, and separate npm installation are not part of MagicHat's runtime.
 
 ## Contracts
 

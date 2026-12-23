@@ -1,4 +1,4 @@
-import type { BridgeRouter } from "../../../../../common/ipc_bridge/rpc";
+import type { BridgeRouter } from "../../../../../vendor/ddts-ws-bridge/src/rpc";
 import type { CommandStorageServerRpcApi } from "../../../../../common/command";
 import type { ConfigServerRpcApi } from "../../../../../common/config/configRpcApi";
 import type { DesktopBoardServerRpcApi } from "../../../../../common/config/desktopBoardRpcApi";

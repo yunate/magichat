@@ -2,8 +2,8 @@ import type { BackendLifecycleServerRpcApi, BoardToolbarWindow } from "../../../
 import { applicationPathsOptionsSerializer, type ApplicationPathsOptions } from "../../../common/applicationPaths";
 import { createMessagePortPeer, type BridgeMessagePort } from "../../../common/ipc_bridge/messagePortPeer";
 import type { BackendBridgeConnectAccept } from "../../../common/ipc_bridge/messagePortProtocol";
-import type { BridgePeer } from "../../../common/ipc_bridge/peer";
-import { BridgeRouter } from "../../../common/ipc_bridge/rpc";
+import type { BridgePeer } from "../../../vendor/ddts-ws-bridge/src/peer";
+import { BridgeRouter } from "../../../vendor/ddts-ws-bridge/src/rpc";
 import { BackendRpcObjectRegistry } from "./bridge/rpc_object_registry/registerRpcObjects";
 import { gApplicationPaths } from "../infra/applicationPaths";
 import { gLogger } from "../infra/logger";

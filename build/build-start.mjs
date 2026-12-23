@@ -16,6 +16,9 @@ const rendererInputFiles = [
   "client/vite.config.ts",
   "package-lock.json",
   "tsconfig.base.json",
+  "vendor/ddts-ws-bridge/package.json",
+  "vendor/ddts-ws-bridge/src/peer.ts",
+  "vendor/ddts-ws-bridge/src/rpc.ts",
 ];
 
 async function collectFiles(relativeDirectory, includeFile) {

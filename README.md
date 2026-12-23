@@ -33,7 +33,7 @@ npm install
 
 ### Local Development
 
-Use [start.bat](start.bat) to build and launch the development application. The script automatically installs dependencies and builds the required components.
+Use [start.bat](start.bat) to build and launch the development application. The script automatically installs dependencies and builds the required components. Builds initialize and update the dd and ddts-ws-bridge submodules from their remote `main` branches, so Git and network access are required even when compiled outputs are cached. Tracked local submodule edits or synchronization failures stop the build.
 
 ```powershell
 .\start.bat
@@ -63,6 +63,8 @@ Use [package.bat](package.bat) to build the application and create a Windows ins
 ```
 
 The installer is generated in `dist-release/`. The installed application includes the required Chromium and Node.js runtimes, so users do not need to install Node.js separately.
+
+[package.bat](package.bat), `npm run build`, and the startup build all synchronize the bridge before compilation. Direct renderer and Electron builds also synchronize it. Peer/RPC source is bundled into the application; installed users do not need Git or a submodule checkout.
 
 ## Tutorials
 

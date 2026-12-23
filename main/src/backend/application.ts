@@ -2,7 +2,7 @@ import { COMMAND_CONFIG_KEY } from "../../../common/config/command";
 import { MOUSE_TRAIL_CONFIG_KEY } from "../../../common/config/mouseTrail";
 import type { BoardToolbarWindow } from "../../../common/backend/backendRpcApi";
 import { DESKTOP_BOARD_CONFIG_KEY } from "../../../common/config/desktopBoard";
-import { BridgeRouter } from "../../../common/ipc_bridge/rpc";
+import { BridgeRouter } from "../../../vendor/ddts-ws-bridge/src/rpc";
 import { gApplicationPaths } from "../infra/applicationPaths";
 import { gConfigManager } from "./infra/configManager";
 import { gCliBridge } from "./services/cli/cliBridge";

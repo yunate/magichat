@@ -1,5 +1,5 @@
-import type { BridgePeer } from "../../../common/ipc_bridge/peer";
-import type { RemoteObject } from "../../../common/ipc_bridge/rpc";
+import type { BridgePeer } from "../../../vendor/ddts-ws-bridge/src/peer";
+import type { RemoteObject } from "../../../vendor/ddts-ws-bridge/src/rpc";
 import type { TaskEventsClientRpcApi } from "../../../common/tasks/tasksRpcApi";
 import { createTaskEventsClientRpcObject } from "./bridge/remote_rpc_objects/taskEvents";
 

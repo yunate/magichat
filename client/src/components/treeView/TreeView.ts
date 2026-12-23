@@ -1,6 +1,6 @@
 import { computed, shallowRef, type ComputedRef } from "vue";
 import { basename } from "pathe";
-import type { RemoteObject } from "../../../../common/ipc_bridge/rpc";
+import type { RemoteObject } from "../../../../vendor/ddts-ws-bridge/src/rpc";
 import type {
   TreeViewCloneParams,
   TreeViewDataProvider,

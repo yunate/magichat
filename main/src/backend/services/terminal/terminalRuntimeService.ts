@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { BridgeRouter } from "../../../../../common/ipc_bridge/rpc";
+import { BridgeRouter } from "../../../../../vendor/ddts-ws-bridge/src/rpc";
 import type { ScriptType } from "../../../../../common/tasks/scriptTaskDefinition";
 import {
   terminalPtyOptionsSerializer,

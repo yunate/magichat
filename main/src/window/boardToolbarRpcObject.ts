@@ -1,5 +1,5 @@
 import type { BrowserWindow } from "electron";
-import type { BridgePeer } from "../../../common/ipc_bridge/peer";
+import type { BridgePeer } from "../../../vendor/ddts-ws-bridge/src/peer";
 import type { BoardToolbarServerRpcApi } from "../../../common/window/windowRpcApi";
 
 export class BoardToolbarRpcObject implements BoardToolbarServerRpcApi {

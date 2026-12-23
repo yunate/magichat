@@ -8,6 +8,7 @@ Native Windows named-pipe client and language-specific runtime integrations used
 - `bin/magichat-cli.exe` is the generated, Git-ignored native executable used through `MAGICHAT_CLI`.
 - `cmd/` contains the batch entry points injected into `PATH`.
 - `node/MagicHat.js` is preloaded through `NODE_OPTIONS` and exposed through `MAGICHAT_CLI_NODE_HELPER`.
+- On Node.js versions supporting `module.registerHooks`, Command `.mh.js` entries use a virtual `.mh.js` identity beside the original `.mh` file. Module type and dependencies follow that original directory's package scope, not the temporary source directory. The CommonJS loader reads temporary source with its existing format context; the ESM loader receives that source with the logical URL for native format detection. Only format and source are returned from that ESM load so a virtual CommonJS entry is not reloaded from disk. Syntax and runtime errors propagate without application-level retries or module-format fallbacks.
 - `python/` contains `MagicHat.py` and the `sitecustomize.py` startup hook injected through `PYTHONPATH`.
 - `powershell/` contains the imported module and the fixed `-File` runner used by Node.js and Python when invoking PowerShell Commands.
 

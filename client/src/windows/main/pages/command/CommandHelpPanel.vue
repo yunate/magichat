@@ -114,7 +114,7 @@ Set-Location "mh{__root__}"</code></pre>
         </div>
         <div class="command-help__notice">
           <strong>Path rules</strong>
-          <p>Without a path, values update the selected Workspace Environment group. Use <code>.</code> or <code>./</code> for the running Command, one or more <code>../</code> segments for ancestor Folders, and <code>__root__</code> for the current Workspace. Normal paths remain Workspace-relative.</p>
+          <p>Without a path, values update the selected Workspace Environment group. Use <code>.</code> or <code>./</code> for the running Command's Folder, <code>..</code> or <code>../</code> for its parent Folder, and <code>__root__</code> for the current Workspace. Repeated <code>../</code> segments move up additional levels. To target the running Command itself, use its full path from <code>mh{__current__}</code>; in Node.js, use <code>String.raw`mh{__current__}`</code> to preserve Windows backslashes. Normal paths still include the Workspace name.</p>
         </div>
       </div>
 
@@ -131,7 +131,7 @@ Set-Location "mh{__root__}"</code></pre>
             <figcaption>PowerShell</figcaption>
             <pre><code>mhcall "tutorial/targets/update env.mh"
 $value = mhgetenv "BUILD_MODE"
-$localValue = mhgetenv "--path==." "BUILD_MODE"</code></pre>
+$folderValue = mhgetenv "--path==." "BUILD_MODE"</code></pre>
           </figure>
           <figure>
             <figcaption>CMD</figcaption>
@@ -141,12 +141,12 @@ call mhgetenv "--path==." "BUILD_MODE"</code></pre>
           <figure>
             <figcaption>Node.js</figcaption>
             <pre><code>const value = mhgetenv("BUILD_MODE");
-const localValue = mhgetenv("BUILD_MODE", ".");</code></pre>
+const folderValue = mhgetenv("BUILD_MODE", ".");</code></pre>
           </figure>
           <figure>
             <figcaption>Python</figcaption>
             <pre><code>value = mhgetenv("BUILD_MODE")
-local_value = mhgetenv("BUILD_MODE", ".")</code></pre>
+folder_value = mhgetenv("BUILD_MODE", ".")</code></pre>
           </figure>
         </div>
         <div class="command-help__notice">
@@ -189,7 +189,7 @@ if errorlevel 1 exit /b %ERRORLEVEL%</code></pre>
         </div>
         <div class="command-help__notice">
           <strong>Path rules</strong>
-          <p>Use <code>.</code> or <code>./</code> for the running Command itself. Explicit relative paths expand from that Command node, so <code>../name.mh</code> identifies a sibling Item and repeated <code>../</code> segments move through ancestor Folders. Absolute and Workspace-inclusive paths are also supported. The target must be a saved Command Item with non-empty content. Unsaved editor changes are not used.</p>
+          <p>Explicit relative paths expand from the running Command's Folder: <code>./name.mh</code> identifies a sibling Item, and <code>../name.mh</code> identifies an Item in the parent Folder. <code>.</code> and <code>./</code> identify the containing Folder, not the Command itself; use the full path from <code>mh{__current__}</code> to identify the current Command. In Node.js, use <code>String.raw`mh{__current__}`</code> to preserve Windows backslashes. Absolute and Workspace-inclusive paths are also supported. The target must be a saved Command Item with non-empty content. Unsaved editor changes are not used.</p>
         </div>
       </div>
     </section>

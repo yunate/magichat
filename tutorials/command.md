@@ -98,6 +98,7 @@ Node.js 字符串中使用 `` String.raw`mh{__current__}` ``, Python 中使用 `
 运行已保存的 Command 时, 临时脚本仍写入 MagicHat 的临时目录. 模块查找以 `.mh` 文件所在目录为基准, 不依赖终端的自定义工作目录:
 
 - Node.js 22.15+ (23.x 需 23.5+) 使用 `module.registerHooks` 映射入口. `import` 和 `require` 可以加载同目录文件及沿目录向上查找的 `node_modules` 包. 不支持该 API 的 Node.js 版本仍按临时文件路径解析.
+- 使用上述 Node.js 入口映射时, 模块类型也按原始 `.mh` 所在目录的包配置判断, 不使用临时目录上级的 `package.json`. 原始目录所属的包显式声明 `"type": "module"` 或 `"type": "commonjs"` 时遵循该声明; 未声明时保留 Node.js 的原生语法检测. CommonJS 的 `require` 和 ESM 的顶层 `await` 不会因为开发版和安装版临时目录不同而改变含义. 如果原始目录所属的包未声明类型, Node.js 仍可能针对该包发出模块类型警告.
 - Python 将 `.mh` 所在目录加入 `sys.path`, 可直接 `import` 同目录模块. `__file__` 仍指向临时脚本.
 
 Folder 和 Workspace Env 编辑器没有当前执行的 Command, 因而只提供 `__root__`. 在它们的参数值中引用 `__current__` 或 `__current_folder__` 时, 要到 Command 编辑器或执行解析时才有对应值, 单独编辑这些作用域时会显示未解析提示. `mhcall` 使用被调用 Command 的路径, 而不是调用方路径.
@@ -136,7 +137,7 @@ call mhcall "default/tools/build project.mh"
 
 ### mhsetenv
 
-`mhsetenv` 立即更新选中的 Macro 参数组. 省略 path 时仍更新当前 Command Workspace 中选中的 Workspace Env 参数组. 指定 path 时, `.` 和 `./` 表示当前执行的 Command, 一个或多个 `../` 表示祖先 Folder, `__root__` 表示当前 Workspace. 普通路径仍从 Workspace root 解析.
+`mhsetenv` 立即更新选中的 Macro 参数组. 省略 path 时仍更新当前 Command Workspace 中选中的 Workspace Env 参数组. 指定 path 时, `.` 和 `./` 表示当前 Command 所在 Folder, `..` 和 `../` 表示该 Folder 的上一层, 重复 `../` 继续向上, `__root__` 表示当前 Workspace. 普通路径仍需包含 Workspace 名称, 例如 `default/tools/build project.mh`. 要更新当前 Command 自身的参数组, 使用 `mh{__current__}` 提供的完整路径. Node.js 中应使用下面的 `String.raw` 写法, 防止 Windows 路径中的反斜杠被解释为转义字符.
 
 Node.js/TypeScript 使用对象:
 
@@ -144,7 +145,7 @@ Node.js/TypeScript 使用对象:
 mhsetenv({
   BUILD_MODE: "release",
   OUTPUT_DIR: "D:\\Build Output",
-}, ".");
+}, String.raw`mh{__current__}`);
 ```
 
 Python 使用字典:
@@ -186,21 +187,22 @@ PowerShell:
 ```powershell
 mhcall("B.mh")
 $value = mhgetenv "VALUE"
-$localValue = mhgetenv "--path==." "VALUE"
+$folderValue = mhgetenv "--path==." "VALUE"
 ```
 
 Node.js/TypeScript:
 
 ```javascript
 const value = mhgetenv("VALUE");
-const localValue = mhgetenv("VALUE", ".");
+const folderValue = mhgetenv("VALUE", ".");
+const commandValue = mhgetenv("VALUE", String.raw`mh{__current__}`);
 ```
 
 Python:
 
 ```python
 value = mhgetenv("VALUE")
-local_value = mhgetenv("VALUE", ".")
+folder_value = mhgetenv("VALUE", ".")
 ```
 
 CMD 输出原值:
@@ -219,7 +221,9 @@ call mhgetenv "--path==." "VALUE"
 注意以下行为:
 
 - `mhcall` 只读取已经保存的 Command 内容, 不会执行编辑器中尚未保存的修改.
-- 相对路径必须包含 Workspace 名称, 例如 `default/tools/build project.mh`.
+- 显式相对路径从当前 Command 所在 Folder 解析: `./name.mh` 表示同目录 Item, `../name.mh` 表示上一层目录中的 Item. 例如从 `http-demo/test.mh` 调用同一 Workspace 下的 `http-setup/get token.mh`, 使用 `mhcall("../http-setup/get token.mh")`.
+- `.` 和 `./` 表示当前目录, 不能作为 `mhcall` 的 Item 目标. 当前文件使用 `mh{__current__}`, 例如 Node.js 中的 ``mhcall(String.raw`mh{__current__}`)``.
+- 不以 `./` 或 `../` 开头的非绝对路径仍需包含 Workspace 名称, 例如 `default/tools/build project.mh`.
 - 目标必须是 Item, 不能是 Folder.
 - 目标 Command 内容不能为空.
 - 调用会等待目标脚本执行结束后再继续.
@@ -277,7 +281,7 @@ echo Continue current script.
 
 ### Command path does not identify an Item
 
-确认路径属于当前选中的 Workspace, 包含 Workspace 名称, 并且指向一个已保存的 Item.
+确认路径属于当前选中的 Workspace, 并且指向一个已保存的 Item. 显式相对路径使用当前 Command 所在 Folder 作为基准; 其他非绝对路径需要包含 Workspace 名称.
 
 ### Called Command has no content
 

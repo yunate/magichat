@@ -371,14 +371,15 @@ function resolveCliPath(
     || path === ".."
     || path.startsWith("./")
     || path.startsWith("../");
-  if (isExplicitRelative && sourceCommandPath === null) {
-    throw new Error("Relative paths must run from a MagicHat Command");
+  let basePath = dirname(workspacePath);
+  if (isExplicitRelative) {
+    if (sourceCommandPath === null) {
+      throw new Error("Relative paths must run from a MagicHat Command");
+    }
+    basePath = dirname(sourceCommandPath);
   }
-  if (path === "." || path === "./") return sourceCommandPath ?? workspacePath;
   return TreeViewPath.normalize(
-    isAbsolute
-      ? path
-      : join(isExplicitRelative ? sourceCommandPath ?? workspacePath : dirname(workspacePath), path),
+    isAbsolute ? path : join(basePath, path),
     "CLI path",
   );
 }

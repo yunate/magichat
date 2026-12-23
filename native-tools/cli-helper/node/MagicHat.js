@@ -1,4 +1,5 @@
 const { spawnSync } = require("node:child_process");
+const { readFileSync } = require("node:fs");
 const { registerHooks } = require("node:module");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -22,7 +23,16 @@ function registerCommandEntry() {
       return nextResolve(specifier, context);
     },
     load(url, context, nextLoad) {
-      return nextLoad(url === entryUrl ? scriptUrl : url, context);
+      if (url !== entryUrl) {
+        return nextLoad(url, context);
+      }
+      if (context.conditions.includes("require")) {
+        return nextLoad(scriptUrl, context);
+      }
+      // Keep package scope on the logical entry while reading its temporary source.
+      const { format, source } = nextLoad(entryUrl, { ...context, source: readFileSync(scriptPath) });
+      // The logical entry is virtual; do not forward default-loader disk reload hints.
+      return { format, source, shortCircuit: true };
     },
   });
 }
